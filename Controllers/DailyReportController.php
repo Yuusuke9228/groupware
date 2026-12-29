@@ -508,7 +508,7 @@ class DailyReportController extends Controller
             'tags' => $tags,
             'startDate' => $startDate,
             'endDate' => $endDate,
-            'jsFiles' => ['daily-report.js', 'chart.js']
+            'jsFiles' => ['daily-report.js']
         ];
 
         $this->view('daily_report/stats', $viewData);
@@ -563,7 +563,7 @@ class DailyReportController extends Controller
             'analysisMasters' => $this->reportModel->getAnalysisMasterSet(),
             'users' => $this->auth->isAdmin() ? $this->userModel->getActiveUsers() : [],
             'selectedUserId' => $selectedUserId,
-            'jsFiles' => ['daily-report.js', 'chart.js']
+            'jsFiles' => ['daily-report.js']
         ]);
     }
 

@@ -96,7 +96,7 @@ final class WebAppQuery
                         ON e$i.$start=r$p.id AND e$i.source_field_id=$field AND e$i.target_database_id=$target";
                 }
             }
-            $this->check(count($node['columns']) <= 12);
+            $this->check(array_is_list($node['columns']) && count($node['columns']) <= 12 && count(array_unique($node['columns'],SORT_REGULAR))===count($node['columns']));
             foreach ($node['columns'] as $id) $this->check(is_int($id) && $id>0);
             foreach (array_merge([0],array_unique($node['columns'])) as $key) {
                 $select[] = $this->column($alias,$db,$key);

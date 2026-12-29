@@ -55,11 +55,31 @@ function applyUpgradeScripts(PDO $pdo, string $dbDir): array {
     $applied = [];
     foreach ($files as $file) {
         $basename = basename($file);
+        // Legacy repair scripts remove constraints for broken installations only.
+        if (preg_match("/^upgrade_2026032[67]_.*_fk_(disable|rebuild)[.]sql$/", $basename)) continue;
         $sql = @file_get_contents($file);
         if ($sql === false) {
             throw new RuntimeException("アップグレードSQLの読み込みに失敗しました: {$basename}");
         }
         $sql = normalizeInstallSql($sql);
+        // The current base schema already contains the relation columns.
+        if ($basename === 'upgrade_20260324_relations.sql') {
+            $columns = $pdo->query('SHOW COLUMNS FROM web_database_fields')->fetchAll(PDO::FETCH_COLUMN);
+            $needed = ['relation_database_id','relation_field_id','relation_type','lookup_relation_field_id','lookup_target_field_id','calc_formula'];
+            if (!array_diff($needed, $columns)) {
+                $sql = substr($sql, strpos($sql, 'CREATE TABLE IF NOT EXISTS web_database_relations'));
+            }
+        }
+        if ($basename === 'upgrade_20260326_nullable_fk.sql') {
+            // Preserve the existing signedness of each foreign key.
+            $sql = preg_replace_callback('/ALTER TABLE (\w+) MODIFY (\w+) INT UNSIGNED NULL;/', static function ($m) use ($pdo) {
+                $stmt = $pdo->prepare('SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?');
+                $stmt->execute([$m[1],$m[2]]);
+                $type = $stmt->fetchColumn();
+                if (!preg_match('/^int(?:\(\d+\))?(?: unsigned)?$/i', (string)$type)) throw new RuntimeException('Unexpected foreign key type');
+                return "ALTER TABLE `{$m[1]}` MODIFY `{$m[2]}` $type NULL;";
+            }, $sql);
+        }
         if (trim($sql) === '') {
             continue;
         }
@@ -245,7 +265,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['install_step'])) {
                     $appConfig = "<?php\n// config/config.php\nreturn [\n"
                         . "    'app' => [\n"
                         . "        'name' => " . var_export($settings['app_name'], true) . ",\n"
-                        . "        'version' => 'v1.1.0',\n"
+                        . "        'version' => 'v1.2.0',\n"
                         . "        'timezone' => " . var_export($settings['timezone'], true) . ",\n"
                         . "        'debug' => true,\n"
                         . "        'url' => " . var_export($fullUrl, true) . "\n"
@@ -335,9 +355,9 @@ function checkRequirements(): array {
 
     // PHP Version
     $checks[] = [
-        'name' => 'PHP バージョン (>= 7.4)',
+        'name' => 'PHP バージョン (>= 8.3)',
         'detail' => 'PHP ' . PHP_VERSION,
-        'pass' => version_compare(PHP_VERSION, '7.4.0', '>=')
+        'pass' => version_compare(PHP_VERSION, '8.3.0', '>=')
     ];
 
     // Extensions
@@ -347,6 +367,7 @@ function checkRequirements(): array {
         'mbstring' => 'Mbstring',
         'json' => 'JSON',
         'fileinfo' => 'Fileinfo',
+        'calendar' => 'Calendar',
     ];
     foreach ($extensions as $ext => $label) {
         $checks[] = [

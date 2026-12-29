@@ -7,7 +7,7 @@ SET @fk_name = (
       AND REFERENCED_TABLE_NAME = 'daily_report_templates'
     LIMIT 1
 );
-SET @sql = IF(@fk_name IS NOT NULL, CONCAT('ALTER TABLE daily_report_template_sections DROP FOREIGN KEY ', @fk_name), 'DO 0');
+SET @sql = IF(@fk_name IS NOT NULL, CONCAT('ALTER TABLE daily_report_template_sections DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'), 'DO 0');
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
@@ -25,7 +25,7 @@ SET @fk_name = (
       AND REFERENCED_TABLE_NAME = 'web_database_records'
     LIMIT 1
 );
-SET @sql = IF(@fk_name IS NOT NULL, CONCAT('ALTER TABLE web_database_record_data DROP FOREIGN KEY ', @fk_name), 'DO 0');
+SET @sql = IF(@fk_name IS NOT NULL, CONCAT('ALTER TABLE web_database_record_data DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'), 'DO 0');
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;

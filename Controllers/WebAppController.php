@@ -18,10 +18,20 @@ final class WebAppController extends Controller
         $create = $gate->canCreate('webdatabase', $this->auth->user());
         $query = new WebAppQuery($db->getConnection(), $uid, $admin);
         $catalog = $query->catalog();
-        $plugins = [];
+        $plugins = $installed = $scriptHashes = [];
+        $setting = $db->fetch("SELECT setting_value FROM settings WHERE setting_key='studio_plugins'");
+        $approved = json_decode($setting['setting_value'] ?? '{}',true) ?: [];
         foreach (glob(__DIR__.'/../public/js/webdb-plugins/*.js') as $path) {
             if (preg_match('/^[a-z0-9-]+\.js$/D', basename($path))) {
-                $plugins[] = 'webdb-plugins/'.basename($path);
+                if (is_link($path)) continue;
+                $file = basename($path);
+                $hash = hash_file('sha256',$path);
+                $enabled = ($approved[$file] ?? null) === $hash;
+                $installed[$file] = compact('hash','enabled');
+                if ($enabled) {
+                    $plugins[] = 'webdb-plugins/'.$file;
+                    $scriptHashes['webdb-plugins/'.$file] = base64_encode(hex2bin($hash));
+                }
             }
         }
         if (empty($_SESSION['studio_token'])) {
@@ -45,14 +55,44 @@ final class WebAppController extends Controller
         if ($_SERVER['REQUEST_METHOD']==='GET') {
             $this->view('webdatabase/studio', [
                 'title'=>tr_text('アプリスタジオ','App Studio'),
-                'studio'=>compact('token','catalog','visible','uid','admin','create'),
-                'jsFiles'=>array_merge($plugins,['webdb-studio.js'])
+                'scriptHashes'=>$scriptHashes,
+                'studio'=>compact('token','catalog','visible','uid','admin','create','installed'),
+                'jsFiles'=>array_merge($plugins,['webdb-layout.js','webdb-studio.js'])
             ]);
             return;
         }
         $input = $this->getRequestBody();
-        if (!is_string($input['token'] ?? null) || !hash_equals($token,$input['token'])) {
+        if (!is_array($input) || !is_string($input['token'] ?? null) || !hash_equals($token,$input['token'])) {
             $this->json(['error'=>tr_text('再読み込みしてください。','Reload the page.')],403);
+        }
+        if (($input['action'] ?? '') === 'plugins') {
+            if (!$admin) $this->json(['error'=>'Forbidden'],403);
+            $approved = $input['approved'] ?? null;
+            if (!is_array($approved)) $this->json(['error'=>'Invalid selection'],400);
+            foreach ($approved as $file=>$hash) {
+                if (!isset($installed[$file]) || $installed[$file]['hash'] !== $hash) {
+                    $this->json(['error'=>tr_text('ファイルを再確認してください。','Review files again.')],409);
+                }
+            }
+            $db->execute("INSERT INTO settings(setting_key,setting_value) VALUES ('studio_plugins',?)
+                ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[json_encode($approved)]);
+            $this->json(['success'=>true]);
+        }
+        if (($input['action'] ?? '') === 'record') {
+            $root = $input['db'] ?? null;
+            $fields = $input['fields'] ?? null;
+            if (!$create || !is_int($root) || !isset($catalog[$root]) || !is_array($fields) || !$fields) {
+                $this->json(['error'=>'Forbidden'],403);
+            }
+            foreach ($fields as $key=>$value) {
+                if (!is_string($value) || !in_array($catalog[$root]['fields'][$key]['type'] ?? '',
+                    ['text','textarea','number','currency','percent','date','email','url','phone'],true)) {
+                    $this->json(['error'=>'Invalid field'],422);
+                }
+            }
+            $result = (new WebDatabaseController())->apiCreateRecord(['id'=>$root],['fields'=>$fields]);
+            if (($result['code'] ?? 0) >= 500) $this->json(['error'=>tr_text('登録失敗','Save failed')],500);
+            $this->json($result,$result['code'] ?? 200);
         }
         $id = $input['id'] ?? 0;
         $action = $input['action'] ?? '';
@@ -69,9 +109,13 @@ final class WebAppController extends Controller
             if ($action==='delete') {
                 $changed = $db->query('DELETE FROM web_database_apps WHERE id=? AND owner_id=? AND revision=?',$guard);
             } else {
-                if (!is_array($def['nodes'] ?? null) || strlen(json_encode($def))>16000) throw new \InvalidArgumentException();
+                if (!is_array($def['nodes'] ?? null) || strlen(json_encode($def))>60000) throw new \InvalidArgumentException();
+                foreach (['layout','report'] as $key) {
+                    if (isset($def[$key]) && !is_array($def[$key])) throw new \InvalidArgumentException();
+                }
                 $result = $query->run($def['nodes']);
                 if ($action==='run') $this->json($result);
+                \Services\StudioDefinition::validate($def,$catalog);
                 if ($name==='' || mb_strlen($name)>100) throw new \InvalidArgumentException();
                 $values = [$name,json_encode($def),(int)$shared];
                 if (!$id) {

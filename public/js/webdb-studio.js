@@ -1,6 +1,6 @@
 (() => {
     const byId = id => document.getElementById(id);
-    const {catalog, visible, uid, admin, create, token, en} = JSON.parse(byId('studio-data').textContent);
+    const {catalog, installed, visible, uid, admin, create, token, en} = JSON.parse(byId('studio-data').textContent);
     const t = (ja, english) => en ? english : ja;
     const plugins = window.webdbPlugins || {};
     const apps = byId('apps'), commands = byId('commands'), tools = byId('tools');
@@ -42,6 +42,7 @@
         wrap.append(label);
         return el;
     }
+    const designer = window.webdbLayout({element,button,input,select,checkbox,t,byId,admin,installed,token,create});
     if (!databases.length) {
         error.textContent = t('先にデータベースを作成してください。','Create a database first.');
         return;
@@ -51,6 +52,7 @@
     function invalidate() {
         ++version;
         data=null;
+        designer.clear();
         tools.replaceChildren();
         output.replaceChildren();
         error.textContent='';
@@ -59,6 +61,7 @@
         current=Object.hasOwn(visible,id) ? visible[id] : null;
         const def=current ? JSON.parse(current.definition) : {nodes:[fresh()]};
         nodes=def.nodes;
+        designer.load(def);
         mode=def.mode || 'table';
         group=def.group || 0;
         metric=def.metric || 0;
@@ -143,7 +146,7 @@
             const response=await fetch(BASE_PATH+'/webdatabase/studio',{
                 method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
                 body:JSON.stringify({action,token,name:name.value,shared:!!share?.checked,
-                    id:copy?0:Number(current?.id||0),revision:current?.revision,definition:{nodes,mode,group,metric}})
+                    id:copy?0:Number(current?.id||0),revision:current?.revision,definition:{nodes,mode,group,metric,...designer.save()}})
             });
             const result=await response.json();
             if (!response.ok) throw Error(result.error);
@@ -158,13 +161,14 @@
             if (!choices.some(([k])=>k===mode)) mode='table';
             select(tools,t('表示','View'),choices,mode,v=>{mode=v;page=0;render();});
             search=input(tools,t('結果を検索','Search results'));
-            search.oninput=()=>{page=0;render();};
+            search.oninput=()=>{page=0;render();designer.preview();};
             const columns=data.labels.map((s,i)=>[i,s]);
             if (!columns[group]) group=0;
             if (!columns[metric]) metric=0;
             select(tools,t('分類','Group by'),columns,group,v=>{group=+v;page=0;render();});
             select(tools,t('集計対象','Measure'),columns,metric,v=>{metric=+v;render();});
             button(tools,'CSV',download);
+            designer.open({nodes,catalog,data,filtered,refresh:()=>request('run')});
             render();
         } catch (e) {
             if (seq===version) error.textContent=e.message;

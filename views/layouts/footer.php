@@ -148,7 +148,7 @@
 <?php if (isset($jsFiles) && is_array($jsFiles)): ?>
     <?php foreach ($jsFiles as $jsFile): ?>
         <?php $jsFileVersion = @filemtime(__DIR__ . '/../../public/js/' . $jsFile) ?: $appJsVersion; ?>
-        <script src="<?= BASE_PATH ?>/js/<?= $jsFile ?>?v=<?= $jsFileVersion ?>"></script>
+        <script src="<?= BASE_PATH ?>/js/<?= $jsFile ?>?v=<?= $jsFileVersion ?>"<?php if (isset($scriptHashes[$jsFile])): ?> integrity="sha256-<?= htmlspecialchars($scriptHashes[$jsFile],ENT_QUOTES,'UTF-8') ?>"<?php endif; ?>></script>
     <?php endforeach; ?>
 <?php endif; ?>
 

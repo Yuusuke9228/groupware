@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/PHP-8.1%2B-8892BF.svg" alt="PHP 8.1+">
+  <img src="https://img.shields.io/badge/PHP-8.3%2B-8892BF.svg" alt="PHP 8.3+">
   <img src="https://img.shields.io/badge/MySQL-5.7%2B-4479A1.svg" alt="MySQL 5.7+">
   <img src="https://img.shields.io/badge/lang-日本語-red.svg" alt="Language: Japanese">
 </p>
@@ -27,7 +27,7 @@
 - インストールマニュアル: `/help/install-manual`
 
 ### Release Channel / リリースチャネル
-- Current release: `v1.1.0`
+- Current release: `v1.2.0`
 
 ### Links
 - Live Demo: https://groupware.yuus-program.com/
@@ -201,7 +201,7 @@
 
 | 項目 | 要件 |
 |------|------|
-| PHP | 8.1 以上 |
+| PHP | 8.3 以上 |
 | MySQL | 5.7 以上 |
 | Webサーバー | Apache（mod_rewrite 有効）または Nginx |
 | Composer | 2.x |
@@ -282,7 +282,7 @@ return [
 return [
     'app' => [
         'name'     => 'GroupWare',
-        'version'  => 'v1.1.0',
+        'version'  => 'v1.2.0',
         'timezone' => 'Asia/Tokyo',
         'debug'    => false,        // 本番環境では false に設定
         'url'      => 'https://your-domain.com'

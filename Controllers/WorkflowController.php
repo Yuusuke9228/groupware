@@ -1502,14 +1502,14 @@ class WorkflowController extends Controller
             $pdf->AddPage();
 
             // ヘッダー
-            $pdf->SetFont('helvetica', 'B', 16);
+            $pdf->SetFont('unifont', '', 16);
             $pdf->Cell(0, 10, '申請書: ' . $exportData['request']['title'], 0, 1, 'C');
             $pdf->Ln(10);
 
             // 基本情報
-            $pdf->SetFont('helvetica', 'B', 12);
+            $pdf->SetFont('unifont', '', 12);
             $pdf->Cell(0, 10, '基本情報', 0, 1, 'L');
-            $pdf->SetFont('helvetica', '', 10);
+            $pdf->SetFont('unifont', '', 10);
 
             $pdf->Cell(40, 7, '申請番号:', 0, 0, 'L');
             $pdf->Cell(0, 7, $exportData['request']['request_number'], 0, 1, 'L');
@@ -1550,9 +1550,9 @@ class WorkflowController extends Controller
             $pdf->Ln(5);
 
             // フォームデータ
-            $pdf->SetFont('helvetica', 'B', 12);
+            $pdf->SetFont('unifont', '', 12);
             $pdf->Cell(0, 10, '申請内容', 0, 1, 'L');
-            $pdf->SetFont('helvetica', '', 10);
+            $pdf->SetFont('unifont', '', 10);
 
             foreach ($exportData['form_definitions'] as $field) {
                 $fieldId = $field['field_id'];
@@ -1561,9 +1561,9 @@ class WorkflowController extends Controller
                 }
 
                 if ($field['field_type'] === 'heading') {
-                    $pdf->SetFont('helvetica', 'B', 11);
+                    $pdf->SetFont('unifont', '', 11);
                     $pdf->Cell(0, 10, $field['label'], 0, 1, 'L');
-                    $pdf->SetFont('helvetica', '', 10);
+                    $pdf->SetFont('unifont', '', 10);
                     continue;
                 }
 
@@ -1617,9 +1617,9 @@ class WorkflowController extends Controller
             $pdf->Ln(5);
 
             // 承認履歴
-            $pdf->SetFont('helvetica', 'B', 12);
+            $pdf->SetFont('unifont', '', 12);
             $pdf->Cell(0, 10, '承認履歴', 0, 1, 'L');
-            $pdf->SetFont('helvetica', '', 10);
+            $pdf->SetFont('unifont', '', 10);
 
             if (!empty($exportData['approvals'])) {
                 // 承認履歴テーブルのヘッダー
@@ -1668,25 +1668,12 @@ class WorkflowController extends Controller
                 $pdf->Cell(0, 7, '承認履歴はありません', 0, 1, 'L');
             }
 
-            // 出力ディレクトリを確認し、存在しなければ作成
-            $exportDir = __DIR__ . '/../exports/workflow/';
-            if (!file_exists($exportDir)) {
-                mkdir($exportDir, 0755, true);
-            }
-
-            $filename = 'request_' . $id . '.pdf';
-            $filepath = $exportDir . $filename;
-
-            // PDFファイルを保存
-            $pdf->Output($filepath, 'F');
-
-            return [
-                'success' => true,
-                'data' => [
-                    'download_url' => BASE_PATH . '/exports/workflow/' . $filename
-                ],
-                'message' => 'PDFのエクスポートが完了しました'
-            ];
+            $bytes = $pdf->Output('', 'S');
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="request_'.(int)$id.'.pdf"');
+            header('Cache-Control: private, no-store');
+            echo $bytes;
+            exit;
         } catch (\Exception $e) {
             return ['error' => 'PDFの生成に失敗しました', 'code' => 500];
         }
@@ -1730,27 +1717,24 @@ class WorkflowController extends Controller
 
         // CSVエクスポート処理
         try {
-            // 出力ディレクトリを確認し、存在しなければ作成
-            $exportDir = __DIR__ . '/../exports/workflow/';
-            if (!file_exists($exportDir)) {
-                mkdir($exportDir, 0755, true);
-            }
-
-            $filename = 'request_' . $id . '.csv';
-            $filepath = $exportDir . $filename;
-
-            // CSVファイルを開く
-            $fp = fopen($filepath, 'w');
+            $fp = fopen('php://temp', 'w+');
+            $write = static function ($fp, array $values) {
+                $safe = array_map(static function ($value) {
+                    return is_string($value) && preg_match('/^\s*[=+@-]/u', $value) && !is_numeric($value)
+                        ? "'".$value : $value;
+                }, $values);
+                if (fputcsv($fp, $safe, ',', '"', '') === false) throw new \RuntimeException('CSV write failed');
+            };
 
             // UTF-8 BOMを書き込む（Excelで開く場合の文字化け対策）
             fputs($fp, "\xEF\xBB\xBF");
 
             // 基本情報のヘッダーと値を書き込む
-            fputcsv($fp, ['基本情報', '']);
-            fputcsv($fp, ['申請番号', $exportData['request']['request_number']]);
-            fputcsv($fp, ['テンプレート', $exportData['request']['template_name']]);
-            fputcsv($fp, ['タイトル', $exportData['request']['title']]);
-            fputcsv($fp, ['申請者', $exportData['request']['requester_name']]);
+            $write($fp, ['基本情報', '']);
+            $write($fp, ['申請番号', $exportData['request']['request_number']]);
+            $write($fp, ['テンプレート', $exportData['request']['template_name']]);
+            $write($fp, ['タイトル', $exportData['request']['title']]);
+            $write($fp, ['申請者', $exportData['request']['requester_name']]);
 
             // ステータスを日本語に変換
             $status = '';
@@ -1774,14 +1758,14 @@ class WorkflowController extends Controller
                     $status = $exportData['request']['status'];
                     break;
             }
-            fputcsv($fp, ['ステータス', $status]);
-            fputcsv($fp, ['申請日時', date('Y年m月d日 H:i', strtotime($exportData['request']['created_at']))]);
+            $write($fp, ['ステータス', $status]);
+            $write($fp, ['申請日時', date('Y年m月d日 H:i', strtotime($exportData['request']['created_at']))]);
 
             // 空行
-            fputcsv($fp, []);
+            $write($fp, []);
 
             // 申請内容
-            fputcsv($fp, ['申請内容', '']);
+            $write($fp, ['申請内容', '']);
 
             foreach ($exportData['form_definitions'] as $field) {
                 $fieldId = $field['field_id'];
@@ -1793,7 +1777,7 @@ class WorkflowController extends Controller
 
                 // 見出しの場合
                 if ($field['field_type'] === 'heading') {
-                    fputcsv($fp, [$field['label'], '']);
+                    $write($fp, [$field['label'], '']);
                     continue;
                 }
 
@@ -1808,7 +1792,7 @@ class WorkflowController extends Controller
                             return $opt['value'] === $fieldValue;
                         });
                         $displayValue = !empty($selectedOption) ? reset($selectedOption)['label'] : $fieldValue;
-                        fputcsv($fp, [$field['label'], $displayValue]);
+                        $write($fp, [$field['label'], $displayValue]);
                         break;
 
                     case 'checkbox':
@@ -1824,30 +1808,30 @@ class WorkflowController extends Controller
                                 $displayValue .= (!empty($selectedOption) ? reset($selectedOption)['label'] : $value) . ', ';
                             }
                             $displayValue = rtrim($displayValue, ', ');
-                            fputcsv($fp, [$field['label'], $displayValue]);
+                            $write($fp, [$field['label'], $displayValue]);
                         } else {
-                            fputcsv($fp, [$field['label'], '選択なし']);
+                            $write($fp, [$field['label'], '選択なし']);
                         }
                         break;
 
                     case 'file':
-                        fputcsv($fp, [$field['label'], '[添付ファイル]']);
+                        $write($fp, [$field['label'], '[添付ファイル]']);
                         break;
 
                     default:
-                        fputcsv($fp, [$field['label'], $fieldValue ?: '未入力']);
+                        $write($fp, [$field['label'], $fieldValue ?: '未入力']);
                 }
             }
 
             // 空行
-            fputcsv($fp, []);
+            $write($fp, []);
 
             // 承認履歴
-            fputcsv($fp, ['承認履歴', '']);
+            $write($fp, ['承認履歴', '']);
 
             if (!empty($exportData['approvals'])) {
                 // 承認履歴テーブルのヘッダー
-                fputcsv($fp, ['ステップ', '承認者', 'ステータス', '日時', 'コメント']);
+                $write($fp, ['ステップ', '承認者', 'ステータス', '日時', 'コメント']);
 
                 foreach ($exportData['approvals'] as $approval) {
                     $approverName = $approval['approver_name'];
@@ -1876,7 +1860,7 @@ class WorkflowController extends Controller
 
                     $approvalDate = $approval['acted_at'] ? date('Y/m/d H:i', strtotime($approval['acted_at'])) : '-';
 
-                    fputcsv($fp, [
+                    $write($fp, [
                         'ステップ ' . $approval['step_number'],
                         $approverName,
                         $approvalStatus,
@@ -1885,19 +1869,16 @@ class WorkflowController extends Controller
                     ]);
                 }
             } else {
-                fputcsv($fp, ['承認履歴はありません']);
+                $write($fp, ['承認履歴はありません']);
             }
 
-            // ファイルを閉じる
+            rewind($fp);
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="request_'.(int)$id.'.csv"');
+            header('Cache-Control: private, no-store');
+            fpassthru($fp);
             fclose($fp);
-
-            return [
-                'success' => true,
-                'data' => [
-                    'download_url' => BASE_PATH . '/exports/workflow/' . $filename
-                ],
-                'message' => 'CSVのエクスポートが完了しました'
-            ];
+            exit;
         } catch (\Exception $e) {
             return ['error' => 'CSVの生成に失敗しました', 'code' => 500];
         }

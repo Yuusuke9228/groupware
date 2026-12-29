@@ -47,6 +47,31 @@ const assert=require('node:assert/strict');
         await click('実行');
         await page.waitForSelector('#results tbody tr');
         assert.equal(await page.locator('#results tbody tr').count(),3);
+        const details=name=>page.locator('#layout-panel summary,#plugin-panel summary').filter({hasText:name}).click();
+        await details('フォームビルダー');
+        await click('＋ 顧客名');
+        await page.locator('#layout-panel form input').fill('Studio入力確認');
+        await click('新規登録');
+        await page.waitForSelector('#results tbody tr:nth-child(4)');
+        const id=Number((await page.innerText('#studio-error')).split('#').at(-1));
+        assert.ok(id>5);
+        assert.match(await page.innerText('#results'),/Studio入力確認/);
+        await api('DELETE','/record/1/'+id);
+        await click('実行');
+        await page.waitForSelector('#results tbody tr');
+        await details('帳票デザイナー');
+        await select('伝票キー','1-2-0');
+        for(const key of ['0-1-1','2-3-5']) {
+            await select('帳票の列',key);
+            await click('＋ 列を配置');
+            if(key==='0-1-1') await select('配置','head');
+        }
+        await page.getByLabel('印字名').last().fill('売上高');
+        await page.getByLabel('合計',{exact:true}).check();
+        await select('書式','yen');
+        assert.equal(await page.locator('.studio-sheet').count(),1);
+        assert.match(await page.innerText('.studio-sheet'),/20,000/);
+        await page.pdf({path:'/tmp/gw-evolve-db/statement.pdf',preferCSSPageSize:true});
         await select('表示','tree');
         assert.equal(await page.locator('#results details').count(),5);
         await select('表示','summary');
@@ -57,6 +82,9 @@ const assert=require('node:assert/strict');
         await page.waitForURL(/app=\d+/);
         await page.waitForSelector('#results tbody tr');
         assert.match(await page.innerText('#results'),/20000/);
+        assert.match(await page.locator('.studio-sheet').textContent(),/売上高/);
+        await details('フォームビルダー');
+        assert.equal(await page.locator('#layout-panel form input').count(),1);
         await page.getByLabel('一致必須').last().check();
         await click('実行');
         await page.waitForSelector('#results tbody tr');
@@ -80,6 +108,15 @@ const assert=require('node:assert/strict');
         page.once('dialog',d=>d.accept());
         await click('削除');
         await page.waitForURL(/app=0/);
+        for(const enabled of [false,true]) {
+            await details('プラグイン管理');
+            await page.getByLabel('summary.js').setChecked(enabled);
+            await Promise.all([page.waitForEvent('framenavigated'),click('適用')]);
+            await page.waitForSelector('#commands button');
+            assert.equal(await page.evaluate(()=>!!window.webdbPlugins?.summary),enabled);
+        }
+        const csrf=await page.request.post(base+'/webdatabase/studio',{data:{action:'plugins',approved:{}}});
+        assert.equal(csrf.status(),403);
         assert.deepEqual(errors,[]);
         console.log('Studio Chrome OK');
     } finally {await browser.close();}
