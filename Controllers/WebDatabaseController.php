@@ -17,7 +17,34 @@ class WebDatabaseController extends Controller
 {
     private $db;
     private $model;
+    private $accessible;
     private $fieldModel;
+
+    private function databaseIds()
+    {
+        if ($this->accessible === null) {
+            $query = new \Services\WebAppQuery($this->db->getConnection(), $this->auth->id(), $this->auth->isAdmin());
+            $this->accessible = array_keys($query->catalog());
+        }
+        return $this->accessible;
+    }
+
+    private function requireDatabase($id, $level = 1)
+    {
+        if (!ctype_digit((string)$id) || !in_array((int)$id, $this->databaseIds(), true)) {
+            $this->json(['error'=>tr_text('データベースが見つかりません。','Database not found.')], 404);
+        }
+        if ($level <= 1 || $this->auth->isAdmin()) return;
+        $uid = $this->auth->id();
+        $database = $this->model->getById((int)$id);
+        if ((int)$database['creator_id'] === (int)$uid) return;
+        $grant = $this->db->fetch("SELECT MAX(CASE permission_level WHEN 'admin' THEN 3 WHEN 'edit' THEN 2 ELSE 1 END) AS access_level
+            FROM web_database_permissions WHERE database_id=? AND ((target_type='user' AND target_id=?)
+            OR (target_type='organization' AND target_id IN (SELECT organization_id FROM user_organizations WHERE user_id=?)))",
+            [$id,$uid,$uid]);
+        $actual = $grant['access_level'] ?? (!empty($database['is_public']) ? 2 : 0);
+        if ($actual < $level) $this->json(['error'=>tr_text('権限がありません。','Permission denied.')],403);
+    }
     private $recordModel;
     private $userModel;
     private $organizationModel;
@@ -73,6 +100,7 @@ class WebDatabaseController extends Controller
      */
     public function edit($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         $id = $params['id'] ?? null;
         if (!$id) {
             $this->redirect(BASE_PATH . '/webdatabase');
@@ -98,6 +126,7 @@ class WebDatabaseController extends Controller
      */
     public function fields($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         $id = $params['id'] ?? null;
         if (!$id) {
             $this->redirect(BASE_PATH . '/webdatabase');
@@ -129,6 +158,7 @@ class WebDatabaseController extends Controller
      */
     public function records($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         $id = $params['id'] ?? null;
         if (!$id) {
             $this->redirect(BASE_PATH . '/webdatabase');
@@ -184,6 +214,7 @@ class WebDatabaseController extends Controller
      */
     public function createRecord($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         $this->featureGate->enforceCreate('webdatabase', $this->auth->user(), BASE_PATH . '/webdatabase');
         $id = $params['id'] ?? null;
         if (!$id) {
@@ -218,6 +249,7 @@ class WebDatabaseController extends Controller
      */
     public function editRecord($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         $databaseId = $params['id'] ?? null;
         $recordId = $params['record_id'] ?? null;
 
@@ -236,7 +268,7 @@ class WebDatabaseController extends Controller
 
         // レコード情報を取得
         $record = $this->recordModel->getById($recordId);
-        if (!$record) {
+        if (!$record || (int)$record['database_id'] !== (int)$databaseId) {
             $this->redirect(BASE_PATH . '/webdatabase/records/' . $databaseId);
         }
 
@@ -275,6 +307,7 @@ class WebDatabaseController extends Controller
      */
     public function viewRecord($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         $databaseId = $params['id'] ?? null;
         $recordId = $params['record_id'] ?? null;
 
@@ -293,7 +326,7 @@ class WebDatabaseController extends Controller
 
         // レコード情報を取得
         $record = $this->recordModel->getById($recordId);
-        if (!$record) {
+        if (!$record || (int)$record['database_id'] !== (int)$databaseId) {
             $this->redirect(BASE_PATH . '/webdatabase/records/' . $databaseId);
         }
 
@@ -317,6 +350,7 @@ class WebDatabaseController extends Controller
      */
     public function exportCsv($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         $databaseId = $params['id'] ?? null;
         if (!$databaseId) {
             $this->redirect(BASE_PATH . '/webdatabase');
@@ -346,6 +380,7 @@ class WebDatabaseController extends Controller
      */
     public function importCsv($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         $databaseId = $params['id'] ?? null;
         if (!$databaseId) {
             $this->redirect(BASE_PATH . '/webdatabase');
@@ -383,14 +418,14 @@ class WebDatabaseController extends Controller
         }
 
         // ページネーション
-        $page = $params['page'] ?? 1;
-        $limit = $params['limit'] ?? 20;
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $limit = min(200, max(1, (int)($_GET['limit'] ?? 20)));
 
         // 検索条件
-        $search = $params['search'] ?? null;
+        $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : null;
 
-        $databases = $this->model->getAll($page, $limit, $search);
-        $totalDatabases = $this->model->getCount($search);
+        $databases = $this->model->getAll($page, $limit, $search, $this->databaseIds());
+        $totalDatabases = $this->model->getCount($search, $this->databaseIds());
         $totalPages = ceil($totalDatabases / $limit);
 
         return [
@@ -446,6 +481,7 @@ class WebDatabaseController extends Controller
      */
     public function apiUpdateDatabase($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -481,6 +517,7 @@ class WebDatabaseController extends Controller
      */
     public function apiDeleteDatabase($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -508,6 +545,7 @@ class WebDatabaseController extends Controller
      */
     public function apiCreateField($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -518,7 +556,7 @@ class WebDatabaseController extends Controller
             return ['error' => 'Field name and type are required', 'code' => 400];
         }
 
-        if (empty($data['database_id'])) {
+        if ((int)($data['database_id'] ?? 0) !== (int)$params['id']) {
             return ['error' => 'Database ID is required', 'code' => 400];
         }
 
@@ -552,6 +590,8 @@ class WebDatabaseController extends Controller
      */
     public function apiUpdateField($params, $data)
     {
+        $scope = $this->fieldModel->getById((int)($params['id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0, 3);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -592,6 +632,8 @@ class WebDatabaseController extends Controller
      */
     public function apiDeleteField($params)
     {
+        $scope = $this->fieldModel->getById((int)($params['id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0, 3);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -624,6 +666,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetRecords($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -739,6 +782,7 @@ class WebDatabaseController extends Controller
      */
     public function apiCreateRecord($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         $this->featureGate->enforceCreate('webdatabase', $this->auth->user(), BASE_PATH . '/webdatabase');
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -796,6 +840,7 @@ class WebDatabaseController extends Controller
      */
     public function apiUpdateRecord($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -860,6 +905,7 @@ class WebDatabaseController extends Controller
      */
     public function apiDeleteRecord($params)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -895,6 +941,7 @@ class WebDatabaseController extends Controller
      */
     public function apiExportCsv($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -1054,6 +1101,7 @@ class WebDatabaseController extends Controller
      */
     public function apiImportCsv($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 2);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -1201,6 +1249,8 @@ class WebDatabaseController extends Controller
      */
     public function apiGetField($params)
     {
+        $scope = $this->fieldModel->getById((int)($params['id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0);
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -1227,6 +1277,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetDatabaseFields($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -1252,6 +1303,8 @@ class WebDatabaseController extends Controller
      */
     public function apiSetTitleField($params, $data)
     {
+        $scope = $this->fieldModel->getById((int)($data['field_id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0, 3);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -1282,6 +1335,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetFormLayout($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -1302,6 +1356,7 @@ class WebDatabaseController extends Controller
      */
     public function apiSaveFieldLayout($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0, 3);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -1335,6 +1390,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetAnalytics($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -1864,7 +1920,7 @@ class WebDatabaseController extends Controller
             }
 
             $targetDbId = (int)($field['relation_database_id'] ?? 0);
-            if ($targetDbId <= 0) {
+            if ($targetDbId <= 0 || !in_array($targetDbId, $this->databaseIds(), true)) {
                 $errors['fields.' . $fieldId] = 'リレーション設定が不正です';
                 continue;
             }
@@ -1949,6 +2005,8 @@ class WebDatabaseController extends Controller
             if ((string)$field['type'] === 'lookup'
                 && !empty($field['lookup_relation_field_id'])
                 && !empty($field['lookup_target_field_id'])) {
+                $lookupField = $this->fieldModel->getById((int)$field['lookup_target_field_id']);
+                $this->requireDatabase($lookupField['database_id'] ?? 0);
                 $lookupValue = $this->recordModel->getLookupValue(
                     (int)$recordId,
                     (int)$field['lookup_relation_field_id'],
@@ -1994,6 +2052,7 @@ class WebDatabaseController extends Controller
             }
 
             $targetDatabaseId = (int)$relationField['relation_database_id'];
+            $this->requireDatabase($targetDatabaseId, 2);
             $targetIds = [];
             $rowOrder = 0;
             foreach ((array)$rows as $row) {
@@ -2288,6 +2347,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetRelationTargets($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2321,6 +2381,8 @@ class WebDatabaseController extends Controller
      */
     public function apiGetRelatedRecords($params)
     {
+        $scope = $this->recordModel->getById((int)($params['record_id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2332,7 +2394,8 @@ class WebDatabaseController extends Controller
             return ['error' => 'Record ID and Field ID are required', 'code' => 400];
         }
 
-        $related = $this->recordModel->getRelatedRecords((int)$recordId, (int)$fieldId);
+        $related = array_values(array_filter($this->recordModel->getRelatedRecords((int)$recordId, (int)$fieldId),
+            function ($row) { return in_array((int)$row['database_id'], $this->databaseIds(), true); }));
 
         return [
             'success' => true,
@@ -2345,6 +2408,8 @@ class WebDatabaseController extends Controller
      */
     public function apiSaveRelations($params, $data)
     {
+        $scope = $this->recordModel->getById((int)($params['record_id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0, 2);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2358,12 +2423,24 @@ class WebDatabaseController extends Controller
             return ['error' => 'Missing required parameters', 'code' => 400];
         }
 
-        $this->recordModel->saveRelations(
-            (int)$recordId,
-            (int)$fieldId,
-            array_map('intval', (array)$targetIds),
-            (int)$targetDbId
-        );
+        $this->requireDatabase($targetDbId);
+        $relation = $this->fieldModel->getById((int)$fieldId);
+        if (!$relation || (int)$relation['database_id'] !== (int)$scope['database_id']
+            || (int)$relation['relation_database_id'] !== (int)$targetDbId) {
+            return ['error'=>'Invalid relation','code'=>422];
+        }
+        $ids = array_unique(array_map('intval', (array)$targetIds));
+        if ($relation['type'] !== 'relation' || ($relation['relation_type']==='one_to_one' && count($ids)>1)) {
+            return ['error'=>'Invalid relation','code'=>422];
+        }
+        try {
+            $this->recordModel->saveRelations((int)$recordId, (int)$fieldId, $ids, (int)$targetDbId);
+        } catch (\InvalidArgumentException $e) {
+            return ['error'=>'Invalid target','code'=>422];
+        } catch (\Throwable $e) {
+            error_log('Relation update: '.$e->getMessage());
+            return ['error'=>tr_text('関連を保存できません。','Could not save relation.'),'code'=>500];
+        }
 
         return [
             'success' => true,
@@ -2376,6 +2453,8 @@ class WebDatabaseController extends Controller
      */
     public function apiGetLookupValue($params)
     {
+        $scope = $this->recordModel->getById((int)($params['record_id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2388,6 +2467,13 @@ class WebDatabaseController extends Controller
             return ['error' => 'Missing required parameters', 'code' => 400];
         }
 
+        $source = $this->fieldModel->getById((int)$relationFieldId);
+        $target = $this->fieldModel->getById((int)$targetFieldId);
+        $this->requireDatabase($target['database_id'] ?? 0);
+        if (!$source || (int)$source['database_id'] !== (int)$scope['database_id']
+            || (int)$source['relation_database_id'] !== (int)$target['database_id']) {
+            return ['error'=>'Invalid lookup','code'=>422];
+        }
         $value = $this->recordModel->getLookupValue(
             (int)$recordId,
             (int)$relationFieldId,
@@ -2405,6 +2491,8 @@ class WebDatabaseController extends Controller
      */
     public function apiGetReverseRelations($params)
     {
+        $scope = $this->recordModel->getById((int)($params['record_id'] ?? 0));
+        $this->requireDatabase($scope['database_id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2415,7 +2503,8 @@ class WebDatabaseController extends Controller
             return ['error' => 'Record ID is required', 'code' => 400];
         }
 
-        $relations = $this->recordModel->getReverseRelations((int)$recordId);
+        $relations = array_values(array_filter($this->recordModel->getReverseRelations((int)$recordId),
+            function ($row) { return in_array((int)$row['database_id'], $this->databaseIds(), true); }));
 
         return [
             'success' => true,
@@ -2432,7 +2521,7 @@ class WebDatabaseController extends Controller
             return ['error' => 'Unauthorized', 'code' => 401];
         }
 
-        $databases = $this->model->getAll(1, 100);
+        $databases = $this->model->getAll(1, 100, null, $this->databaseIds());
 
         return [
             'success' => true,
@@ -2445,6 +2534,7 @@ class WebDatabaseController extends Controller
      */
     public function apiGetViews($params)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }
@@ -2469,6 +2559,7 @@ class WebDatabaseController extends Controller
      */
     public function apiSaveView($params, $data)
     {
+        $this->requireDatabase($params['id'] ?? 0);
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
         }

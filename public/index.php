@@ -1078,6 +1078,12 @@ $router->apiPost('/pwa/test-push', function () {
 }, true);
 
 // WEBデータベース関連のルート
+foreach (["GET","POST"] as $method) {
+    $router->add($method, "/webdatabase/studio", function () {
+        (new Controllers\WebAppController())->studio();
+    }, true);
+}
+
 $router->get('/webdatabase', function () {
     $controller = new Controllers\WebDatabaseController();
     $controller->index();
@@ -1157,6 +1163,11 @@ $router->apiPost('/webdatabase/:id/fields', function ($params, $data) {
     return $controller->apiCreateField($params, $data);
 }, true);
 
+$router->apiPost('/webdatabase/fields/set-title', function ($params, $data) {
+    $controller = new Controllers\WebDatabaseController();
+    return $controller->apiSetTitleField($params, $data);
+}, true);
+
 $router->apiPost('/webdatabase/fields/:id', function ($params, $data) {
     $controller = new Controllers\WebDatabaseController();
     return $controller->apiUpdateField($params, $data);
@@ -1208,11 +1219,6 @@ $router->apiPost('/webdatabase/:id/import-csv', function ($params, $data) {
 $router->apiGet('/webdatabase/fields/:id', function ($params) {
     $controller = new Controllers\WebDatabaseController();
     return $controller->apiGetField($params);
-}, true);
-
-$router->apiPost('/webdatabase/fields/set-title', function ($params, $data) {
-    $controller = new Controllers\WebDatabaseController();
-    return $controller->apiSetTitleField($params, $data);
 }, true);
 
 $router->apiGet('/webdatabase/:id/fields', function ($params) {

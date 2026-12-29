@@ -16,7 +16,7 @@ class WebDatabase
     /**
      * 全データベースを取得
      */
-    public function getAll($page = 1, $limit = 20, $search = null)
+    public function getAll($page = 1, $limit = 20, $search = null, $ids = null)
     {
         $offset = ($page - 1) * $limit;
         $params = [];
@@ -26,13 +26,16 @@ class WebDatabase
                 LEFT JOIN users u ON d.creator_id = u.id ";
 
         // 検索条件
-        if ($search) {
-            $sql .= "WHERE d.name LIKE ? OR d.description LIKE ? ";
+        if ($search !== null && $search !== '') {
+            $sql .= "WHERE (d.name LIKE ? OR d.description LIKE ?) ";
             $searchTerm = "%" . $search . "%";
             $params = [$searchTerm, $searchTerm];
         }
 
-        $sql .= "ORDER BY d.created_at DESC LIMIT ? OFFSET ?";
+        if ($ids !== null) {
+            $sql .= (empty($params) ? 'WHERE' : 'AND') . ' d.id IN (' . implode(',', array_map('intval', $ids ?: [0])) . ') ';
+        }
+        $sql .= "ORDER BY d.created_at DESC, d.id DESC LIMIT ? OFFSET ?";
         $params[] = $limit;
         $params[] = $offset;
 
@@ -42,18 +45,21 @@ class WebDatabase
     /**
      * データベース数を取得
      */
-    public function getCount($search = null)
+    public function getCount($search = null, $ids = null)
     {
         $sql = "SELECT COUNT(*) as count FROM web_databases";
         $params = [];
 
         // 検索条件
-        if ($search) {
-            $sql .= " WHERE name LIKE ? OR description LIKE ?";
+        if ($search !== null && $search !== '') {
+            $sql .= " WHERE (name LIKE ? OR description LIKE ?)";
             $searchTerm = "%" . $search . "%";
             $params = [$searchTerm, $searchTerm];
         }
 
+        if ($ids !== null) {
+            $sql .= (empty($params) ? ' WHERE' : ' AND') . ' id IN (' . implode(',', array_map('intval', $ids ?: [0])) . ')';
+        }
         $result = $this->db->fetch($sql, $params);
         return $result['count'];
     }
@@ -715,8 +721,21 @@ class WebDatabaseRecord
      */
     public function saveRelations($sourceRecordId, $sourceFieldId, $targetRecordIds, $targetDatabaseId)
     {
-        // 既存のリレーションを削除
+        $pdo = $this->db->getConnection();
+        $ownTransaction = !$pdo->inTransaction();
+        if ($ownTransaction) $pdo->beginTransaction();
         try {
+            $targetRecordIds = array_values(array_unique(array_map('intval', $targetRecordIds)));
+            if ($targetRecordIds) {
+                $slots = implode(',',array_fill(0,count($targetRecordIds),'?'));
+                $count = $this->db->fetch(
+                    "SELECT COUNT(*) AS n FROM web_database_records WHERE database_id=? AND id IN ($slots)",
+                    array_merge([$targetDatabaseId],$targetRecordIds)
+                );
+                if ((int)$count['n'] !== count($targetRecordIds)) {
+                    throw new \InvalidArgumentException('Invalid relation target');
+                }
+            }
             $this->db->execute(
                 "DELETE FROM web_database_relations WHERE source_record_id = ? AND source_field_id = ?",
                 [$sourceRecordId, $sourceFieldId]
@@ -737,9 +756,10 @@ class WebDatabaseRecord
                     }
                 }
             }
+            if ($ownTransaction) $pdo->commit();
         } catch (\Throwable $e) {
-            error_log('Failed to save web database relations for record #' . (int) $sourceRecordId . ': ' . $e->getMessage());
-            return false;
+            if ($ownTransaction && $pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
         }
 
         return true;

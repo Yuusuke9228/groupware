@@ -3,6 +3,7 @@
     <div class="row mb-3">
         <div class="col-md-8">
             <h1>WEBデータベース</h1>
+            <a class="btn btn-outline-primary" href="<?= BASE_PATH ?>/webdatabase/studio"><i class="fas fa-project-diagram"></i> <?= tr_text("アプリスタジオ","App Studio") ?></a>
         </div>
         <div class="col-md-4 text-end">
             <a href="<?= BASE_PATH ?>/webdatabase/create" class="btn btn-primary">

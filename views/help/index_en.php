@@ -2,6 +2,9 @@
     <div class="row mb-4">
         <div class="col-12">
             <h1 class="h3 mb-2">Help Center</h1>
+            <h2 id="studio-help"><a href="<?= BASE_PATH ?>/webdatabase/studio">App Studio</a></h2>
+            <p>Start with customers. Join orders using Reverse if orders point to customers. Add lines under orders or branch from customers. Match keys to join by code. Require match drops unmatched rows. Filters apply after joins.</p>
+            <p>Run, choose a view and save by name. Only admins can share. Summary uses the group and measure columns. Multiple branches can repeat amounts. Check the joined rows before totaling. CSV exports all matching detail rows.</p>
             <p class="text-muted mb-0">Operational guides for end users and administrators.</p>
         </div>
     </div>

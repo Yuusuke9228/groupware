@@ -1,0 +1,230 @@
+(() => {
+    const byId = id => document.getElementById(id);
+    const {catalog, visible, uid, admin, create, token, en} = JSON.parse(byId('studio-data').textContent);
+    const t = (ja, english) => en ? english : ja;
+    const plugins = window.webdbPlugins || {};
+    const apps = byId('apps'), commands = byId('commands'), tools = byId('tools');
+    const output = byId('results'), error = byId('studio-error');
+    const databases = Object.entries(catalog).map(([id,d]) => [+id,d.name]);
+    const fields = db => Object.entries(catalog[db].fields).map(([id,f]) => [+id,f.name]);
+    const element = (parent, tag, text='', className='') => {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        el.className = className;
+        parent.append(el);
+        return el;
+    };
+    const button = (parent,label,click,style='outline-primary') => {
+        const el = element(parent,'button',label,'btn btn-sm btn-'+style);
+        el.onclick = click;
+        return el;
+    };
+    function select(parent,label,options,value,change) {
+        const el = element(parent,'select','','form-select form-select-sm w-auto mw-100');
+        el.setAttribute('aria-label',label);
+        el.title = label;
+        options.forEach(([id,name]) => el.add(new Option(name,id,false,String(id)===String(value))));
+        el.onchange = () => change(el.value);
+        return el;
+    }
+    function input(parent,label,value='') {
+        const el = element(parent,'input','','form-control form-control-sm w-auto mw-100');
+        el.placeholder = label;
+        el.setAttribute('aria-label',label);
+        el.value = value;
+        return el;
+    }
+    function checkbox(parent,label,checked) {
+        const wrap = element(parent,'label','','me-2');
+        const el = element(wrap,'input','','form-check-input me-1');
+        el.type = 'checkbox';
+        el.checked = checked;
+        wrap.append(label);
+        return el;
+    }
+    if (!databases.length) {
+        error.textContent = t('先にデータベースを作成してください。','Create a database first.');
+        return;
+    }
+    const fresh = () => ({db:databases[0][0],columns:fields(databases[0][0]).slice(1,4).map(f=>f[0])});
+    let current, nodes, name, share, mode, group, metric, data, page, search, version=0;
+    function invalidate() {
+        ++version;
+        data=null;
+        tools.replaceChildren();
+        output.replaceChildren();
+        error.textContent='';
+    }
+    function load(id) {
+        current=Object.hasOwn(visible,id) ? visible[id] : null;
+        const def=current ? JSON.parse(current.definition) : {nodes:[fresh()]};
+        nodes=def.nodes;
+        mode=def.mode || 'table';
+        group=def.group || 0;
+        metric=def.metric || 0;
+        apps.replaceChildren();
+        commands.replaceChildren();
+        select(apps,t('保存済み','Saved apps'),[[0,t('新しいアプリ','New app')],...Object.values(visible).map(a=>[a.id,a.name])],id,load);
+        name=input(apps,t('アプリ名','App name'),current?.name);
+        name.maxLength=100;
+        share=admin ? checkbox(apps,t('全体公開','Share with everyone'),+current?.shared===1) : null;
+        button(commands,t('＋ 結合','+ Join'),()=>{
+            if (nodes.length>=12) return;
+            nodes.push({...fresh(),parent:nodes.length-1,kind:'key',left:0,right:0});
+            design();
+        });
+        button(commands,t('実行','Run'),()=>request('run'),'primary');
+        const own=+current?.owner_id===uid;
+        if (create && (!current || own)) button(commands,t('保存','Save'),()=>request('save'));
+        if (create && current) button(commands,t('複製保存','Save a copy'),()=>request('save',true));
+        if (own) button(commands,t('削除','Delete'),()=>{
+            if (confirm(t('アプリを削除しますか？','Delete this app?'))) request('delete');
+        },'outline-danger');
+        design();
+        if (current) request('run');
+    }
+    function design() {
+        invalidate();
+        const box=byId('nodes');
+        box.replaceChildren();
+        nodes.forEach((n,i)=>{
+            const row=element(box,'div','','border-top mt-3 pt-3');
+            const bar=element(row,'div','','d-flex flex-wrap gap-2 align-items-center mb-2');
+            element(bar,'strong','#'+(i+1));
+            if (i) {
+                select(bar,t('親','Parent'),nodes.slice(0,i).map((p,k)=>[k,'#'+(k+1)+' '+catalog[p.db].name]),n.parent,v=>{
+                    n.parent=+v; n.left=0; design();
+                });
+            }
+            select(bar,t('データベース','Database'),databases,n.db,v=>{
+                n.db=+v; delete n.filter; n.columns=[]; n.right=0;
+                nodes.filter(child=>child.parent===i).forEach(child=>child.left=0);
+                design();
+            });
+            if (i) {
+                select(bar,t('結合方法','Join type'),[['key',t('値が一致','Matching keys')],['forward',t('関連先','Forward')],['reverse',t('逆参照','Reverse')]],n.kind,v=>{
+                    n.kind=v; n.left=n.right=0; design();
+                });
+                const parent=nodes[n.parent].db;
+                for (const [side,db,other] of [['left',parent,n.db],['right',n.db,parent]]) {
+                    if ((side==='left' && n.kind==='reverse') || (side==='right' && n.kind==='forward')) continue;
+                    const options=fields(db).filter(([k])=>n.kind==='key'||+catalog[db].fields[k].target===other);
+                    if (!options.some(([k])=>k===n[side])) n[side]=options[0]?.[0] ?? null;
+                    if (!options.length) element(bar,'span',t('対応する関連フィールドがありません','No matching relation'),'text-danger');
+                    else select(bar,catalog[db].name,options.map(([k,label])=>[k,(side==='left'?'#'+(n.parent+1):'#'+(i+1))+' '+label]),n[side],v=>{n[side]=+v;invalidate();});
+                }
+                checkbox(bar,t('一致必須','Require match'),n.required).onchange=e=>{n.required=e.target.checked;invalidate();};
+                if (i===nodes.length-1) button(bar,t('段を外す','Remove step'),()=>{nodes.pop();design();},'outline-secondary');
+            }
+            const filter=element(row,'div','','d-flex gap-2 flex-wrap mb-2');
+            select(filter,t('条件','Filter'),[['',t('条件なし','No filter')],...fields(n.db)],n.filter?.field??'',v=>{
+                n.filter=v===''?null:{field:+v,op:'=',value:''};
+                design();
+            });
+            if (n.filter) {
+                select(filter,t('比較','Operator'),[['=','='],['<>','≠'],['contains',t('含む','Contains')],['>=','≥'],['<=','≤']],n.filter.op,v=>{n.filter.op=v;invalidate();});
+                input(filter,t('比較する値','Value'),n.filter.value).oninput=e=>{n.filter.value=e.target.value;invalidate();};
+            }
+            element(row,'span',t('表示列  ID ＋ ','Columns  ID + '),'small text-muted');
+            fields(n.db).slice(1).forEach(([id,label])=>{
+                checkbox(row,label,n.columns.includes(id)).onchange=e=>{
+                    n.columns=e.target.checked ? [...n.columns,id] : n.columns.filter(c=>c!==id);
+                    invalidate();
+                };
+            });
+        });
+    }
+    async function request(action,copy=false) {
+        const seq=++version;
+        error.textContent='';
+        const buttons=Array.from(commands.querySelectorAll('button'));
+        buttons.forEach(b=>b.disabled=true);
+        try {
+            const response=await fetch(BASE_PATH+'/webdatabase/studio',{
+                method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+                body:JSON.stringify({action,token,name:name.value,shared:!!share?.checked,
+                    id:copy?0:Number(current?.id||0),revision:current?.revision,definition:{nodes,mode,group,metric}})
+            });
+            const result=await response.json();
+            if (!response.ok) throw Error(result.error);
+            if (action!=='run') {
+                location.assign(BASE_PATH+'/webdatabase/studio?app='+result.id);
+                return;
+            }
+            if (seq!==version) return;
+            data=result; page=0;
+            tools.replaceChildren();
+            const choices=[['table',t('一覧','Table')],['tree',t('階層','Hierarchy')],...Object.entries(plugins).map(([k,p])=>[k,p.label(en)])];
+            if (!choices.some(([k])=>k===mode)) mode='table';
+            select(tools,t('表示','View'),choices,mode,v=>{mode=v;page=0;render();});
+            search=input(tools,t('結果を検索','Search results'));
+            search.oninput=()=>{page=0;render();};
+            const columns=data.labels.map((s,i)=>[i,s]);
+            if (!columns[group]) group=0;
+            if (!columns[metric]) metric=0;
+            select(tools,t('分類','Group by'),columns,group,v=>{group=+v;page=0;render();});
+            select(tools,t('集計対象','Measure'),columns,metric,v=>{metric=+v;render();});
+            button(tools,'CSV',download);
+            render();
+        } catch (e) {
+            if (seq===version) error.textContent=e.message;
+        } finally {
+            buttons.forEach(b=>b.disabled=false);
+        }
+    }
+    function filtered() {
+        const q=search.value.toLowerCase();
+        return data.rows.filter(row=>row.some(v=>String(v??'').toLowerCase().includes(q)));
+    }
+    function download() {
+        const quote=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
+        const csv=[data.labels,...filtered()].map(row=>row.map(quote).join(',')).join('\r\n');
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));
+        a.download='webdb.csv'; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+    function render() {
+        output.replaceChildren();
+        let rows=filtered(), labels=data.labels;
+        if (Object.hasOwn(plugins,mode)) {
+            ({rows,labels}=plugins[mode].run({rows,labels,group,metric,en}));
+        }
+        const nav=element(output,'div','','d-flex gap-2 align-items-center mb-2');
+        button(nav,'‹',()=>{page--;render();}).disabled=!page;
+        element(nav,'span',(rows.length?page*50+1:0)+'–'+Math.min(rows.length,page*50+50)+' / '+rows.length);
+        button(nav,'›',()=>{page++;render();}).disabled=(page+1)*50>=rows.length;
+        const slice=rows.slice(page*50,page*50+50);
+        if (mode==='tree') {
+            const branches=new Map();
+            for (const row of slice) {
+                let offset=0;
+                const paths=[];
+                nodes.forEach((n,i)=>{
+                    const values=row.slice(offset,offset+1+n.columns.length);
+                    offset+=values.length;
+                    if (values[0]==null) return;
+                    const key=(i?paths[n.parent].key:'')+'/'+i+':'+values[0];
+                    if (!branches.has(key)) {
+                        const el=element(i?paths[n.parent].el:output,'details','','ms-3 border-start ps-2 py-1');
+                        el.open=true;
+                        const summary=element(el,'summary',catalog[n.db].name+' · '+values.slice(1).join(' / '));
+                        element(summary,'a','#'+values[0],'ms-2').href=BASE_PATH+'/webdatabase/view/'+n.db+'/'+values[0];
+                        branches.set(key,{key,el});
+                    }
+                    paths[i]=branches.get(key);
+                });
+            }
+            return;
+        }
+        const table=element(output,'table','','table table-hover text-nowrap');
+        const head=element(element(table,'thead','','table-light sticky-top'),'tr');
+        labels.forEach(l=>element(head,'th',l));
+        const body=element(table,'tbody');
+        slice.forEach(row=>{
+            const tr=element(body,'tr');
+            row.forEach(v=>element(tr,'td',v??''));
+        });
+    }
+    load(new URLSearchParams(location.search).get('app')||0);
+})();

@@ -27,7 +27,7 @@
 - インストールマニュアル: `/help/install-manual`
 
 ### Release Channel / リリースチャネル
-- Current public beta: `v1.0.0`
+- Current release: `v1.1.0`
 
 ### Links
 - Live Demo: https://groupware.yuus-program.com/
@@ -140,6 +140,7 @@
 - 管理者による容量ガバナンス（1ファイル / 全体 / ユーザー / 組織）
 
 ### 🗄️ WEBデータベース
+- [アプリスタジオの操作・移行手順・表示プラグイン](docs/webdb-studio.md)
 - 独自フィールド定義によるカスタムデータ管理
 - GUIフォームビルダー（並び替え / セクション / 表示切替 / 必須設定）
 - リレーション・ルックアップ機能
@@ -281,7 +282,7 @@ return [
 return [
     'app' => [
         'name'     => 'GroupWare',
-        'version'  => 'v1.0.0',
+        'version'  => 'v1.1.0',
         'timezone' => 'Asia/Tokyo',
         'debug'    => false,        // 本番環境では false に設定
         'url'      => 'https://your-domain.com'
