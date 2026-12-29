@@ -1278,6 +1278,17 @@ class WorkflowController extends Controller
             // 処理後の申請情報を取得（ステータスや次のステップを確認するため）
             $updatedRequest = $this->model->getRequestById($requestId);
 
+            $pdfError=false;
+            if ($action==='approved' && $updatedRequest['status']==='approved') {
+                try {
+                    $final=$this->apiExportPdf(['id'=>$requestId],true);
+                    if(!is_string($final)||!str_starts_with($final,'%PDF-'))throw new \RuntimeException();
+                    $this->db->execute('INSERT INTO workflow_final_pdfs(request_id,content) VALUES(?,?) ON DUPLICATE KEY UPDATE content=VALUES(content),generated_at=CURRENT_TIMESTAMP',[$requestId,$final]);
+                } catch (\Throwable $e) {
+                    $pdfError=true;
+                    error_log('Workflow PDF failed: '.(int)$requestId.' '.get_class($e));
+                }
+            }
             if ($approval) {
                 // 申請者に通知（承認/却下）
                 $this->sendWorkflowApprovalNotification($requestId, $approval['id'], $action, $data['comment'] ?? null);
@@ -1304,7 +1315,8 @@ class WorkflowController extends Controller
 
             return [
                 'success' => true,
-                'message' => '申請を' . $actionText . 'しました',
+                'message' => '申請を' . $actionText . 'しました'.($pdfError?'（承認済みPDFの保存に失敗しました）':''),
+                'pdf_error'=>$pdfError,
                 'redirect' => BASE_PATH . '/workflow/approvals'
             ];
         } catch (\Exception $e) {
@@ -1437,7 +1449,7 @@ class WorkflowController extends Controller
     /**
      * API: PDFエクスポート
      */
-    public function apiExportPdf($params)
+    public function apiExportPdf($params, bool $snapshot=false)
     {
         // 認証チェック
         if (!$this->auth->check()) {
@@ -1469,6 +1481,16 @@ class WorkflowController extends Controller
             return ['error' => 'Permission denied', 'code' => 403];
         }
 
+        if(!$snapshot && $exportData['request']['status']==='approved'){
+            $saved=$this->db->fetch('SELECT content FROM workflow_final_pdfs WHERE request_id=?',[$id]);
+            if($saved){
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: attachment; filename="request_'.(int)$id.'.pdf"');
+                header('Cache-Control: private, no-store');
+                echo $saved['content'];
+                exit;
+            }
+        }
         // PDFエクスポート処理
         require_once __DIR__ . '/../vendor/autoload.php'; // TCPDFがインストールされていると仮定
 
@@ -1671,6 +1693,7 @@ class WorkflowController extends Controller
             }
 
             $bytes = $pdf->Output('', 'S');
+            if($snapshot)return $bytes;
             header('Content-Type: application/pdf');
             header('Content-Disposition: attachment; filename="request_'.(int)$id.'.pdf"');
             header('Cache-Control: private, no-store');

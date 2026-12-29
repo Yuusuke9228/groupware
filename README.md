@@ -27,7 +27,7 @@
 - インストールマニュアル: `/help/install-manual`
 
 ### Release Channel / リリースチャネル
-- Current release: `v1.4.0`
+- Current release: `v1.5.0`
 
 ### Links
 - Live Demo: https://groupware.yuus-program.com/
@@ -282,7 +282,7 @@ return [
 return [
     'app' => [
         'name'     => 'GroupWare',
-        'version'  => 'v1.4.0',
+        'version'  => 'v1.5.0',
         'timezone' => 'Asia/Tokyo',
         'debug'    => false,        // 本番環境では false に設定
         'url'      => 'https://your-domain.com'

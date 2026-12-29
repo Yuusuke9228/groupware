@@ -4,16 +4,28 @@ namespace Services;
 /** Rebuild documents from authorized query rows, never from client HTML. */
 final class StudioPdf
 {
+    private ?CanvasPdf $canvas=null;
+    public static function authorized(array $def, WebAppQuery $query, array $visible, int $id, bool $en): self
+    {
+        $data=$query->run($def['nodes']);
+        StudioDefinition::validate($def,$query->catalog(),$visible);
+        return new self($def,$data['rows'],$en,$query,$visible,$id);
+    }
+
     private array $report;
     private array $docs=[];
     private array $lines=[];
     private array $keys=[];
     private bool $en;
 
-    public function __construct(array $definition,array $rows,bool $en=false)
+    public function __construct(array $definition,array $rows,bool $en=false,?WebAppQuery $query=null,array $visible=[],int $id=0)
     {
         $this->en=$en;
         $r=$this->report=$definition['report'];
+        if (!empty($r['free']) && $query) {
+            $this->canvas=new CanvasPdf($definition,$rows,$en,$query,$visible,$id);
+            return;
+        }
         if (!empty($r['free']) || empty($r['columns']) || !$rows) throw new \InvalidArgumentException();
         foreach($definition['nodes'] as $i=>$node) {
             foreach([0,...$node['columns']] as $id) $this->keys[]="$i-{$node['db']}-$id";
@@ -71,11 +83,12 @@ final class StudioPdf
         return ($c['format']==='yen'?'￥':'').preg_replace('/\B(?=(\d{3})+(?!\d))/',',',$parts[0]).(isset($parts[1])?'.'.$parts[1]:'');
     }
 
-    public function count(): int { return count($this->docs); }
+    public function count(): int { return $this->canvas?->count()??count($this->docs); }
 
     public function pdf(?int $only=null): string
     {
         require_once __DIR__.'/../vendor/autoload.php';
+        if($this->canvas)return $this->canvas->pdf($only);
         $r=$this->report;
         $wide=($r['paper']??'')==='landscape';
         $media=$r['media']??'A4';

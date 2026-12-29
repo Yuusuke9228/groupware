@@ -32,7 +32,7 @@ final class StudioDefinition
             foreach (['ink','fill'] as $color) {
                 if (isset($b[$color])) self::check(is_string($b[$color]) && preg_match('/^#[a-f0-9]{6}$/iD',$b[$color])===1);
             }
-            foreach (['bold','italic','underline','vertical','outline','locked','subtotal'] as $flag) {
+            foreach (['bold','italic','underline','vertical','outline','locked','subtotal','nested'] as $flag) {
                 self::check(is_bool($b[$flag]??false));
             }
             self::check(in_array($b['when']??'all',['all','first','last'],true));
@@ -48,12 +48,19 @@ final class StudioDefinition
                     foreach (array_merge([0],$n['columns']) as $id) $childKeys["$i-{$n['db']}-$id"]=true;
                 }
             }
-            self::check(is_array($b) && in_array($b['kind']??null,['field','label','page','line','code','qr','formula','sub','table','date','oval','box','check'],true));
+            self::check(is_array($b) && in_array($b['kind']??null,['field','label','page','line','code','qr','formula','sub','table','date','oval','box','check','stamp','chart','pivot'],true));
             foreach (['x','y','w','h','font'] as $key) {
                 self::check(is_int($b[$key]??null) && $b[$key]>=0 && $b[$key]<=300);
             }
             self::check($b['w']>=6 && $b['h']>=2 && $b['font']>=6 && $b['font']<=48);
             self::check(in_array($b['align']??null,['left','center','right'],true));
+            if(in_array($b['kind'],['field','check','qr','code'],true))self::check(is_string($b['key']??null)&&isset($keys[$b['key']]));
+            if($b['kind']==='formula') self::check(is_string($b['expr']??null)&&trim($b['expr'])!=='');
+            if($b['kind']==='sub')self::check(is_string($b['group']??null)&&isset($keys[$b['group']])&&is_string($b['link']??$b['group'])&&isset($childKeys[$b['link']??$b['group']]));
+            if(!empty($b['nested']))self::check(!empty($b['app'])&&$b['kind']==='sub');
+            if(in_array($b['kind'],['chart','pivot'],true)){
+                foreach(['key','group','detail'] as $ref)self::check(is_string($b[$ref]??null)&&isset($keys[$b[$ref]]));
+            }
             $cells=$b['columns']??[];
             self::check(is_array($cells) && array_is_list($cells) && count($cells)<=12);
             foreach (array_merge([$b],$cells) as $index=>$cell) {
@@ -64,7 +71,8 @@ final class StudioDefinition
                     self::check(is_string($ref) && ($ref==='' || isset($valid[$ref])));
                 }
                 $expr=$cell['expr']??'';
-                self::check(is_string($expr) && strlen($expr)<=400 && preg_match('/^[a-zA-Z0-9_.,+*%()\[\]\s^!=<>\/-]*$/D',$expr)===1);
+                self::check(is_string($expr) && strlen($expr)<=400);
+                if($expr!=='')new ReportExpression($expr);
                 preg_match_all('/\[([^\]]+)\]/',$expr,$matches);
                 foreach ($matches[1] as $ref) self::check(isset($childKeys[$ref]));
             }

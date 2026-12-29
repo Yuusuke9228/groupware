@@ -24,7 +24,7 @@ class Mailer
      * @return void
      * @throws \Exception
      */
-    public function send($toEmail, $subject, $body, $isHtml = true)
+    public function send($toEmail, $subject, $body, $isHtml = true, ?string $reportPdf = null)
     {
         if (!$this->setting->isEmailConfigured()) {
             throw new \Exception('メール送信設定が不完全です。管理画面で設定を確認してください。');
@@ -50,6 +50,10 @@ class Mailer
             $mail->AltBody = trim(strip_tags((string)$body));
         }
 
+        if ($reportPdf!==null) {
+            if(!str_starts_with($reportPdf,'%PDF-')||strlen($reportPdf)>3000000)throw new \InvalidArgumentException();
+            $mail->addStringAttachment($reportPdf,'report.pdf','base64','application/pdf');
+        }
         $mail->send();
     }
 

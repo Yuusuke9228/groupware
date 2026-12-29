@@ -91,7 +91,34 @@
                 try{await fn();}catch(e){error.textContent=e.message;}
             }
             const saved=JSON.parse(app.definition).report;
-            if(saved?.columns?.length&&!saved.free){
+            if(saved?.free?saved.blocks?.length:saved?.columns?.length){
+                const overlay=element(commands,'details');
+                element(overlay,'summary',t('既存PDFに差し込み','Overlay onto PDF'));
+                element(overlay,'small',t('同じ用紙サイズの1ページまたは同じページ数の原本を指定。端末内で合成します。','Use one matching page or a matching set. Processed locally.'));
+                const file=input(overlay,t('背景PDF','Background PDF'));
+                file.type='file';file.accept='application/pdf';
+                button(overlay,t('差し込みPDF作成','Create merged PDF'),()=>perform(async()=>{
+                    const original=file.files[0];
+                    if(!original||original.size>10000000)throw Error(t('10MB以下のPDFを選択してください','Select a PDF up to 10 MB'));
+                    const {PDFDocument}=window.PDFLib;
+                    const bg=await PDFDocument.load(await original.arrayBuffer());
+                    const res=await post('pdf');
+                    if(!res.ok)throw Error((await res.json()).error);
+                    const report=await PDFDocument.load(await res.arrayBuffer());
+                    const merged=await PDFDocument.create();
+                    if(bg.getPageCount()!==1&&bg.getPageCount()!==report.getPageCount())throw Error(t('ページ数が一致しません','Page count mismatch'));
+                    for(const [i,page] of report.getPages().entries()){
+                        const base=bg.getPage(bg.getPageCount()===1?0:i);
+                        const {width,height}=page.getSize();
+                        if(base.getRotation().angle||Math.abs(width-base.getWidth())>2||Math.abs(height-base.getHeight())>2)throw Error(t('用紙サイズまたは向きが違います','Page size or orientation mismatch'));
+                        const out=merged.addPage([width,height]);
+                        out.drawPage(await merged.embedPage(base),{width,height});
+                        out.drawPage(await merged.embedPage(page),{width,height});
+                    }
+                    const a=document.createElement('a');
+                    a.href=URL.createObjectURL(new Blob([await merged.save()],{type:'application/pdf'}));
+                    a.download='merged-'+app.id+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+                }));
                 if(own&&create){
                     const area=element(commands,'details');
                     element(area,'summary',t('予約出力','Scheduled PDF'));
@@ -100,15 +127,17 @@
                     const form=element(area,'div','','d-flex flex-wrap gap-2');
                     const start=input(form,t('開始日時','Start'));start.type='datetime-local';
                     const cadence=select(form,t('頻度','Frequency'),[['once',t('1回','Once')],['day',t('毎日','Daily')],['week',t('毎週','Weekly')],['month',t('毎月','Monthly')]],'once',()=>{});
+                    const mail=admin?checkbox(form,t('管理者本人の登録メールにPDFを添付','Attach PDF to my administrator email'),false):null;
                     const status=element(area,'div');
                     const update=action=>perform(async()=>{
-                        const res=await post(action,{start:start.value,cadence:cadence.value});
+                        const res=await post(action,{start:start.value,cadence:cadence.value,mail:!!mail?.checked});
                         const data=await res.json();
                         if(!res.ok)throw Error(data.error);
                         status.replaceChildren();
                         const j=data.job;
                         if(!j){status.textContent=t('予約なし','No schedule');return;}
-                        const state={ready:t('生成済','Generated'),pending:t('待機中','Waiting'),failed:t('失敗・再登録してください','Failed. Reschedule.')};
+                        if(mail)mail.checked=!!+j.mail_owner;
+                        const state={mail_error:t('メール送信失敗','Mail failed'),ready:t('生成済','Generated'),pending:t('待機中','Waiting'),failed:t('失敗・再登録してください','Failed. Reschedule.')};
                         status.textContent=[state[j.state],j.generated_at,j.next_run.startsWith('9999')?'':t('次回 ','Next ')+j.next_run].filter(Boolean).join(' / ');
                         if(+j.available)button(status,t('予約PDF取得','Download scheduled PDF'),()=>perform(async()=>{
                             const res=await post('fetchJob');

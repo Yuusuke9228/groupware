@@ -1,8 +1,8 @@
 // Restricted numeric expressions. References are stable node/database/field keys.
-function studioFormula(source,lookup) {
+function studioFormula(source,lookup,context={}) {
     const fail=()=>{throw Error('Invalid formula: '+source.slice(0,100));};
     if(typeof source!=='string'||source.length>400) fail();
-    const tokens=source.match(/\[[0-9]+-\d+-\d+\]|\d+(?:\.\d+)?|[A-Za-z]+|>=|<=|<>|!=|\S/g)||[];
+    const tokens=source.match(/"[^"]*"|\[[0-9]+-\d+-\d+\]|\d+(?:\.\d+)?|[A-Za-z]+|>=|<=|<>|!=|\S/g)||[];
     if(tokens.length>160) fail();
     let pos=0;
     const take=s=>tokens[pos]===s&&++pos;
@@ -10,19 +10,79 @@ function studioFormula(source,lookup) {
     const ops=new Map([['=',1],['!=',1],['<>',1],['>',1],['<',1],['>=',1],['<=',1],['+',2],['-',2],['*',3],['/',3],['%',3],['^',4]]);
     function parse(min=1) {
         let left;
-        const token=tokens[pos++];
+        const begin=pos,token=tokens[pos++];
         if(!token) fail();
         if(token==='('){left=parse();need(')');}
         else if(token==='-'){const a=parse(4);left=()=>-a();}
-        else if(token[0]==='[') left=()=>Number(lookup(token.slice(1,-1)));
+        else if(token[0]==='[')left=()=>lookup(token.slice(1,-1));
+        else if(token.startsWith('"')&&token.length>1)left=()=>token.slice(1,-1);
         else if(/^\d/.test(token)) left=()=>Number(token);
         else {
             need('(');
-            const args=[parse()];
+            const args=tokens[pos]===')'?[]:[parse()];
             while(take(',')) args.push(parse());
             need(')');
             const fn=token.toUpperCase();
-            if(fn==='IF'&&args.length===3) left=()=>args[0]()?args[1]():args[2]();
+            if(!args.length&&['TODAY','NOW','PAGE','TOTALPAGES','ROWNUMBER','GROUPCOUNT'].includes(fn)){
+                left=()=>{
+                    const today=new Date(Date.now()+32400000).toISOString().replace('T',' ');
+                    return {TODAY:today.slice(0,10),NOW:today.slice(0,19),PAGE:context.page||1,TOTALPAGES:context.pages||1,ROWNUMBER:(context.i||0)+1,GROUPCOUNT:context.rows?.length||1}[fn];
+                };
+            }else if(!args.length)fail();
+            else if(['GROUPSUM','PAGESUM','RUNNINGSUM','PREVIOUS','NEXT','SUMIF','COUNTIF'].includes(fn)){
+                if(!args[0].key)fail();
+                left=()=>{
+                    const {rows,i=0,cap=2000,page=1,read}=context;
+                    const key=args[0].key;
+                    if(fn==='PREVIOUS'||fn==='NEXT'){
+                        const a=rows[i+(fn==='NEXT'?1:-1)];
+                        return a?read(a,key):null;
+                    }
+                    let list=fn==='PAGESUM'?rows.slice((page-1)*cap,page*cap):fn==='RUNNINGSUM'?rows.slice(0,i+1):rows;
+                    if(fn==='SUMIF'||fn==='COUNTIF'){
+                        const v=args[1]();
+                        list=list.filter(a=>read(a,key)==v);
+                        if(fn==='COUNTIF')return list.length;
+                    }
+                    return list.reduce((s,a)=>s+Number(read(a,args[2]?.key||key)),0);
+                };
+            }else if(['SWITCH','COALESCE','ISNULL','CONCAT','LEFT','RIGHT','MID','LEN','REPLACE','TRIM','UPPER','LOWER','SUBSTITUTE','YEAR','MONTH','DAY','DATE','DATEDIFF','DATEADD','EOMONTH','WEEKDAY'].includes(fn)){
+                left=()=>{
+                    if(fn==='COALESCE'){for(const f of args){const v=f();if(v!=null&&v!=='')return v;}return null;}
+                    if(fn==='SWITCH'){
+                        const v=args[0]();
+                        for(let j=1;j<args.length;j+=2)if(j===args.length-1||args[j]()==v)return args[j+1]?args[j+1]():args[j]();
+                        fail();
+                    }
+                    const a=args.map(f=>f()),[x,y,z]=a,str=String(x??''),chars=Array.from(str);
+                    if(fn==='ISNULL')return +(x==null);
+                    if(fn==='CONCAT')return a.join('');
+                    if(fn==='LEFT')return chars.slice(0,Math.max(0,y)).join('');
+                    if(fn==='RIGHT')return y>0?chars.slice(-y).join(''):'';
+                    if(fn==='MID')return chars.slice(Math.max(0,y-1),Math.max(0,y-1)+Math.max(0,z)).join('');
+                    if(fn==='LEN')return chars.length;
+                    if(fn==='TRIM')return str.trim();
+                    if(fn==='LOWER')return str.toLowerCase();
+                    if(fn==='UPPER')return str.toUpperCase();
+                    if(fn==='REPLACE'){chars.splice(Math.max(0,y-1),z,a[3]);return chars.join('');}
+                    if(fn==='SUBSTITUTE'){if(str.length*String(z).length>100000)fail();return y===''?str:str.split(y).join(z);}
+                    const iso=d=>d.toISOString().slice(0,10);
+                    const date=fn==='DATE'?new Date(Date.UTC(x,y-1,z)):new Date(str.slice(0,10)+'T00:00:00Z');
+                    if(fn==='DATE'){
+                        if(date.getUTCFullYear()!=x||date.getUTCMonth()+1!=y||date.getUTCDate()!=z)fail();
+                        return iso(date);
+                    }
+                    if(iso(date)!==str.slice(0,10))fail();
+                    if(fn==='YEAR')return date.getUTCFullYear();
+                    if(fn==='MONTH')return date.getUTCMonth()+1;
+                    if(fn==='DAY')return date.getUTCDate();
+                    if(fn==='WEEKDAY')return date.getUTCDay()+1;
+                    if(fn==='DATEDIFF')return (Date.parse(String(y).slice(0,10))-date)/86400000;
+                    if(fn==='DATEADD')date.setUTCDate(date.getUTCDate()+Number(y));
+                    if(fn==='EOMONTH')date.setUTCMonth(date.getUTCMonth()+Number(y||0)+1,0);
+                    return iso(date);
+                };
+            }else if(fn==='IF'&&args.length===3) left=()=>args[0]()?args[1]():args[2]();
             else if(fn==='IFS'&&args.length%2===0) left=()=>{
                 for(let i=0;i<args.length;i+=2)if(args[i]())return args[i+1]();
                 return fail();
@@ -33,7 +93,7 @@ function studioFormula(source,lookup) {
             else if(['SUM','AVG','MIN','MAX','COUNT','COUNTDISTINCT','ROUND','ROUNDUP','ROUNDDOWN','ABS','CEIL','CEILING','FLOOR'].includes(fn)) {
                 if(fn.startsWith('ROUND')&&args.length>2||['ABS','CEIL','CEILING','FLOOR'].includes(fn)&&args.length!==1) fail();
                 left=()=>{
-                    const a=args.map(f=>f());
+                    const a=args.map(f=>Number(f()));
                     if(fn==='COUNT')return a.length;
                     if(fn==='COUNTDISTINCT')return new Set(a).size;
                     if(fn==='CEILING')return Math.ceil(a[0]);
@@ -55,7 +115,9 @@ function studioFormula(source,lookup) {
         while((ops.get(tokens[pos])||0)>=min) {
             const op=tokens[pos++], a=left,b=parse(ops.get(op)+(op==='^'?0:1));
             left=()=>{
-                const x=a(),y=b();
+                const av=a(),bv=b();
+                if(['=','!=','<>','>','<','>=','<='].includes(op))return +({'=':av==bv,'!=':av!=bv,'<>':av!=bv,'>':av>bv,'<':av<bv,'>=':av>=bv,'<=':av<=bv}[op]);
+                const x=Number(av),y=Number(bv);
                 if(!Number.isFinite(x)||!Number.isFinite(y)) fail();
                 switch(op) {
                     case '+':return x+y; case '-':return x-y; case '*':return x*y;
@@ -66,7 +128,9 @@ function studioFormula(source,lookup) {
             };
         }
         const run=left;
-        return ()=>{const v=run();return Number.isFinite(v)?v:fail();};
+        const result=()=>{const v=run();return v===null||Number.isFinite(v)||(typeof v==='string'&&v.length<=4096)?v:fail();};
+        if(pos===begin+1&&token.startsWith('['))result.key=token.slice(1,-1);
+        return result;
     }
     const run=parse();
     if(pos!==tokens.length) fail();

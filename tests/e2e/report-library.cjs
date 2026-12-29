@@ -41,8 +41,7 @@ fs.mkdirSync(dir,{recursive:true});
             assert.ok(text.includes(report.title),text);
             assert.equal(await p.locator('#layout-panel .text-danger').last().innerText(),'');
             const file=dir+'/'+app.name.slice(7)+'.pdf';
-            if(report.free) await p.pdf({path:file,preferCSSPageSize:true});
-            else await download('PDF',file);
+            await download('PDF',file);
             const pdf=execFileSync('pdftotext',['-layout',file,'-']).toString().replace(/\s/g,'');
             assert.ok(pdf.includes(report.title),pdf);
             if(i===0)assert.ok(pdf.includes('267,500'),pdf);
@@ -56,7 +55,56 @@ fs.mkdirSync(dir,{recursive:true});
         await download('ZIP',zip);
         assert.equal(execFileSync('unzip',['-Z1',zip]).toString().trim().split('\n').length,2);
         assert.match(execFileSync('unzip',['-p',zip,'report-002.pdf']).toString('ascii',0,5),/^%PDF-/);
-        const definition=JSON.parse(sales.definition);
+        const baseSheet=apps[0];
+        const canvas=Object.values(visible).find(v=>v.name.startsWith('[Studio] 自由配置'));
+        await p.goto(url+'?lang=ja&app='+canvas.id,{waitUntil:'domcontentloaded'});
+        await download('PDF',dir+'/canvas.pdf');
+        await p.getByText('既存PDFに差し込み',{exact:true}).click();
+        await p.getByLabel('背景PDF',{exact:true}).setInputFiles(dir+'/'+baseSheet.name.slice(7)+'.pdf');
+        const merged=p.waitForEvent('download');
+        await click('差し込みPDF作成');
+        await (await merged).saveAs(dir+'/merged.pdf');
+        const mergedText=execFileSync('pdftotext',['-layout',dir+'/merged.pdf','-']).toString();
+        assert.match(mergedText,/TS-002/);
+        assert.match(mergedText,/267,500/);
+        const definition=JSON.parse(canvas.definition);
+        const temporary=[];
+        try{
+            let child=+sales.id;
+            for(let i=0;i<2;i++){
+                const d=structuredClone(definition);
+                const sub=d.report.blocks.find(b=>b.kind==='sub');
+                sub.app=child;sub.nested=true;
+                const base={font:9,w:50,h:17,align:'center',y:155,x:5};
+                const lines=d.report.blocks.find(b=>b.kind==='table').columns;
+                const chart={...base,kind:'chart',key:lines[1].key,group:lines[0].key,detail:lines[2].key,h:110,y:64};
+                d.report.blocks=d.report.blocks.filter(b=>b.kind!=='table');
+                d.report.blocks.push(chart,{...chart,kind:'pivot',x:62},{...base,kind:'stamp',label:'承認',x:136,y:80,w:24,h:24},
+                    {...base,x:95,y:180,kind:'formula',expr:'CONCAT("QA",GROUPCOUNT())',label:'Group '+i+' '});
+                const created=await post('save',0,{name:'QA nested '+Date.now(),definition:d});
+                assert.equal(created.status(),200);
+                child=+(await created.json()).id;
+                temporary.push(child);
+                if(i===1){
+                    await p.goto(url+'?lang=ja&app='+child,{waitUntil:'domcontentloaded'});
+                    await p.locator('#layout-panel summary').last().click();
+                    await p.locator('.studio-sheet').first().waitFor({timeout:3000}).catch(async e=>{throw Error((await p.locator('#layout-panel .text-danger').allTextContents()).join(' ')+e.message);});
+                    await download('PDF',dir+'/nested.pdf');
+                    const text=execFileSync('pdftotext',['-layout',dir+'/nested.pdf','-']).toString();
+                    for(const term of ['Group 1','Group 0','承認','78,000'])assert.ok(text.includes(term),term);
+                    sub.app=child;
+                    const recursive=await post('save',child,{revision:1,name:'QA cycle',definition:d});
+                    if(recursive.ok())assert.equal((await post('pdf',child,{revision:2})).status(),422);
+                    else assert.equal(recursive.status(),422);
+                }
+            }
+        }finally{
+            for(const tmp of temporary.reverse()){
+                const r=await post('delete',tmp,{revision:1});
+                if(r.status()===409)assert.equal((await post('delete',tmp,{revision:2})).status(),200);
+            }
+        }
+        console.log('Overlay, recursive child, chart, pivot, stamp, cycle OK');
         const first=await post('save',0,{definition,name:'QA history '+Date.now()});
         assert.equal(first.status(),200);
         const {id}=await first.json();
@@ -75,8 +123,10 @@ fs.mkdirSync(dir,{recursive:true});
             revision=+item.revision;
             assert.equal(revision,3);
             assert.match(item.name,/^QA history/);
+            const local=base.includes('127.0.0.1');
+            let attachment;
             const start=new Date(Date.now()+9*3600000).toISOString().slice(0,16);
-            assert.equal((await post('schedule',id,{revision,start,cadence:'once'})).status(),200);
+            assert.equal((await post('schedule',id,{revision,start,cadence:'once',mail:local})).status(),200);
             if(base.includes('127.0.0.1')||process.env.STUDIO_WAIT_CRON){
                 if(!base.includes('127.0.0.1')){
                     for(let n=0;n<22;n++){
@@ -86,9 +136,10 @@ fs.mkdirSync(dir,{recursive:true});
                         await p.waitForTimeout(5000);
                     }
                 }else
-                execFileSync('php',['-d','pdo_mysql.default_socket=/tmp/gw-evolve-db/mysql.sock','scripts/process_studio_reports.php']);
+                attachment=await require('./mail-worker.cjs')();
                 const scheduled=await post('fetchJob',id,{revision});
                 assert.equal(scheduled.status(),200);
+                if(local)assert.deepEqual(attachment,await scheduled.body());
                 assert.equal((await scheduled.body()).toString('ascii',0,5),'%PDF-');
                 assert.equal((await post('cancelJob',id,{revision})).status(),200);
                 assert.equal((await post('fetchJob',id,{revision})).status(),404);

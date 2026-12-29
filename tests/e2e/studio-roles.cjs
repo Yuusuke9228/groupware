@@ -73,6 +73,15 @@ const types='text textarea number date datetime select radio checkbox file user 
         await request('POST','workflow/requests/'+req.id,{...wf,title:name+' updated'});
         await request('DELETE','workflow/requests/'+req.id);
         assert.equal(sql('SELECT status FROM workflow_requests WHERE id='+Number(req.id)),'cancelled');
+        const approval=Number((await request('POST','workflow/requests',wf)).id);
+        sql("UPDATE workflow_requests SET status='pending',current_step=1 WHERE id="+approval+
+            ";INSERT INTO workflow_approvals(request_id,step_number,approver_id) VALUES("+approval+",1,"+uid+")");
+        const approved=await page.request.post(base+'/api/workflow/requests/'+approval+'/approve',{headers:{Accept:'application/json'},data:{action:'approved',comment:'QA'}});
+        assert.equal((await approved.json()).success,true);
+        const stored=Number(sql('SELECT OCTET_LENGTH(content) FROM workflow_final_pdfs WHERE request_id='+approval));
+        assert.ok(stored>1000,'missing snapshot');
+        const final=await page.request.get(base+'/api/workflow/requests/'+approval+'/export/pdf');
+        assert.equal((await final.body()).length,stored);
         const msg=await request('POST','messages/send',{subject:name,body:'本文',recipients:[uid]});
         await request('POST','messages/'+msg.id+'/read',{});
         await request('POST','messages/'+msg.id+'/star',{});
@@ -83,6 +92,38 @@ const types='text textarea number date datetime select radio checkbox file user 
             const response=await page.request.post(base+path,{form:{...form,csrf_token},maxRedirects:0});
             assert.equal(response.status(),302,path);
         };
+        const peer=uid===1?Number(sql("SELECT id FROM users WHERE status='active' AND id<>1 LIMIT 1")):1;
+        await post('/chat','/chat/rooms/create',{room_name:name,member_user_ids:peer});
+        const room=Number(sql("SELECT id FROM chat_rooms WHERE name='"+name+"'"));
+        assert.ok(room,'chat create');
+        try{
+            await post('/chat?room_id='+room,'/chat/rooms/'+room+'/update',{room_name:name+'new',member_user_ids:peer});
+            assert.equal(sql('SELECT name FROM chat_rooms WHERE id='+room),name+'new');
+            await post('/chat?room_id='+room,'/chat/rooms/'+room+'/message',{message_text:name});
+            assert.equal(sql('SELECT message_text FROM chat_messages WHERE room_id='+room+' ORDER BY id DESC LIMIT 1'),name);
+            assert.equal((await page.request.get(base+'/api/chat/rooms/'+room+'/messages')).status(),200);
+        }finally{sql('DELETE FROM chat_rooms WHERE id='+room);}
+        const cal='/integrations/calendar-subscriptions';
+        const sub={name,source_url:'https://example.invalid/qa.ics',is_enabled:'0'};
+        await post('/integrations',cal,sub);
+        const sid=Number(sql("SELECT id FROM calendar_import_subscriptions WHERE name='"+name+"' AND user_id="+uid));
+        assert.ok(sid,'subscription create');
+        await post('/integrations',cal+'/'+sid+'/update',{...sub,name:name+'new'});
+        assert.equal(sql('SELECT name FROM calendar_import_subscriptions WHERE id='+sid),name+'new');
+        await post('/integrations',cal+'/'+sid+'/delete',{});
+        assert.equal(sql('SELECT COUNT(*) FROM calendar_import_subscriptions WHERE id='+sid),'0');
+        await page.goto(base+'/file-share/upload',{waitUntil:'domcontentloaded'});
+        const csrf_token=await page.locator('[name=csrf_token]').first().inputValue();
+        const upload=await page.request.post(base+'/file-share/upload',{multipart:{
+            csrf_token,title:name,create_public_link:'0',file:{name:'qa.txt',mimeType:'text/plain',buffer:Buffer.from(name)}
+        },maxRedirects:0});
+        assert.equal(upload.status(),302);
+        const did=Number(sql("SELECT id FROM drive_items WHERE title='"+name+"' AND created_by="+uid));
+        assert.ok(did,'drive upload');
+        assert.equal(await (await page.request.get(base+'/file-share/download/'+did)).text(),name);
+        await post('/file-share/upload','/file-share/file/'+did+'/delete',{});
+        assert.equal(sql('SELECT COUNT(*) FROM drive_items WHERE deleted_at IS NULL AND id='+did),'0');
+        console.log(role,'final approval PDF, chat, calendar feed and drive OK');
         await post('/bulletin/create','/bulletin',{title:name,body:'QA',category_id:''});
         const bid=Number(sql("SELECT id FROM bulletin_posts WHERE title='"+name+"'"));
         assert.ok(bid);

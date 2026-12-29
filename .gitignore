@@ -39,6 +39,7 @@ install.lock
 # ===========================================
 /uploads/files/*
 /uploads/webdatabase/
+/uploads/drive/
 !/uploads/files/.gitkeep
 /public/uploads/*
 !/public/uploads/.gitkeep

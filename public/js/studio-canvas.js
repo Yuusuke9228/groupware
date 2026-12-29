@@ -2,7 +2,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
     const doc=el(box,'div','','border rounded p-3 mb-2 bg-light');
     const enabled=checkbox(doc,t('自由配置モード','Free layout'),!!r.free);
     const area=el(doc,'div','','mt-3');
-    const kinds={label:t('文字','Text'),field:t('列','Column'),formula:t('計算式','Formula'),
+    const kinds={chart:t('棒グラフ','Bar chart'),pivot:t('クロス集計','Pivot'),stamp:t('電子印影（表示用）','Visual stamp'),label:t('文字','Text'),field:t('列','Column'),formula:t('計算式','Formula'),
         table:t('明細表','Detail table'),sub:t('サブレポート','Subreport'),code:'Code 128',qr:'QR',page:t('ページ番号','Page number'),line:t('罫線','Line'),box:t('四角形','Rectangle'),oval:t('楕円','Ellipse'),date:t('発行日','Issue date'),check:t('チェック','Checkbox')};
     r.blocks??=[];
     const blocks=r.blocks;
@@ -43,7 +43,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
     };
     const fmt=(v,f)=>v==null?'':f==='date'?new Intl.DateTimeFormat(t('ja-JP','en-US')).format(new Date(String(v).replaceAll('-','/'))):f==='text'||!f?String(v??''):new Intl.NumberFormat(t('ja-JP','en-US'),
         f==='yen'?{style:'currency',currency:'JPY'}:{maximumFractionDigits:8}).format(num(v));
-    const value=(b,a)=>b.expr?studioFormula(b.expr,k=>col(a,k)):col(a,b.key);
+    const value=(b,a,ctx)=>b.expr?studioFormula(b.expr,k=>col(a,k),{...ctx,read:col}):col(a,b.key);
     const isTable=b=>['table','sub'].includes(b.kind);
     function bind(parent,label,o,k,redraw=false) {
         const field=input(parent,label,o[k]??'');
@@ -126,6 +126,8 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
         const type=kind.value;
         const b={kind:type,x:5,y:5+blocks.length*12%145,w:65,h:12,label:kinds[type],key:cols[0],align:'left',font:11};
         if(isTable(b)) Object.assign(b,{w:174,h:80,group:r.group||cols[0],detail:r.detail||cols[0],columns:[]});
+        if(['chart','pivot'].includes(type))Object.assign(b,{group:cols[0],detail:cols[0],w:150,h:65});
+        if(type==='stamp')Object.assign(b,{label:t('確認','OK'),w:23,h:23});
         if(type==='qr') b.w=b.h=30;
         if(type==='code') b.h=20;
         if(type==='line') b.h=2;
@@ -300,11 +302,17 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
         if(['field','qr','code','check'].includes(b.kind)) select(opts,t('印刷列','Print field'),options,b.key,v=>{b.key=v;preview();});
         if(['field','formula'].includes(b.kind)) select(opts,t('書式','Format'),formatOptions,b.format||'text',v=>{b.format=v;preview();});
         if(b.kind==='formula') expression(opts,b);
+        if(['chart','pivot'].includes(b.kind)){
+            for(const [key,name] of [['group',t('行見出し','Row label')],['detail',t('列見出し','Column label')],['key',t('集計値','Measure')]]){
+                if(b.kind==='chart'&&key==='detail')continue;
+                select(opts,name,options,b[key],v=>{b[key]=v;preview();});
+            }
+        }
         if(!isTable(b)) return;
         const fields=b.app?sources.get(b.app)?.options||[]:options;
         if(b.kind==='sub') {
             select(opts,t('子アプリ','Child app'),[[0,t('現在の結果','Current results')],...Object.values(visible).map(a=>[a.id,a.name])],b.app||0,async v=>{
-                b.app=+v;b.columns=[];
+                b.app=+v;b.columns=[];b.nested=false;
                 const requested=b.app;
                 paint();preview();
                 if(requested) await loadSource(requested);
@@ -317,6 +325,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                 return;
             }
             el(opts,'span',t('親列 → 子の参照列','Parent → child reference'));
+            if(b.app)checkbox(opts,t('子帳票の書式で改ページ出力（保存版PDF）','Append child layout in saved PDF'),b.nested).onchange=e=>{b.nested=e.target.checked;paint();preview();};
             select(opts,t('親の列','Parent field'),options,b.group,v=>{b.group=v;preview();});
             select(opts,t('子の列','Child field'),fields,b.link||b.group,v=>{b.link=v;preview();});
         }
@@ -366,20 +375,24 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
             const tables=new Map();
             let count=1;
             for(const b of blocks.filter(isTable)) {
+                if(b.nested)continue;
                 const items=new Map();
                 const source=indexes.has(b)?indexes.get(b).get(String(col(first,b.group)))||[]:docRows;
                 if(!b.columns.length||!b.detail) fail();
                 for(const a of source) {
                     const id=col(a,b.detail);
                     if(id==null||id==='') continue;
-                    const cells=b.columns.map(c=>value(c,a));
-                    if(items.has(id)&&JSON.stringify(items.get(id))!==JSON.stringify(cells)) fail();
-                    items.set(id,cells);
+                    if(items.has(id))for(const c of b.columns){
+                        const refs=[c.key,...Array.from((c.expr||'').matchAll(/\[([0-9-]+)\]/g),m=>m[1])];
+                        if(refs.some(key=>col(a,key)!==col(items.get(id),key)))fail();
+                    }
+                    items.set(id,a);
                 }
-                const lines=[...items.values()];
+                const distinct=[...items.values()];
                 const cap=Math.min(r.limit||20,Math.floor(b.h/(b.font*0.48+1.2))-3-(b.subtotal?1:0));
                 if(cap<1) fail();
-                const n=Math.max(1,Math.ceil(lines.length/cap));
+                const n=Math.max(1,Math.ceil(distinct.length/cap));
+                const lines=distinct.map((a,i)=>b.columns.map(c=>value(c,a,{rows:distinct,i,cap,page:Math.floor(i/cap)+1,pages:n})));
                 tables.set(b,{lines,cap,n});count=Math.max(count,n);
             }
             if(pages.childElementCount+count>100) throw Error(t('100ページ以内に絞ってください','Limit output to 100 pages'));
@@ -390,7 +403,34 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                     if((b.when==='first'&&p!==0)||(b.when==='last'&&p!==count-1))continue;
                     const node=el(sheet,'div');
                     style(node,b);
-                    if(b.kind==='line') node.style.borderTop='1px solid';
+                    if(b.nested){node.textContent=t('保存版PDFで子帳票を別ページに出力','Child layout follows in saved PDF');continue;}
+                    if(b.kind==='stamp'){
+                        node.textContent=b.label;
+                        Object.assign(node.style,{border:'2px solid #a51414',borderRadius:'50%',color:'#a51414',display:'grid',placeItems:'center'});
+                    }else if(['chart','pivot'].includes(b.kind)){
+                        const map=new Map(),keys=new Set();
+                        for(const a of docRows){
+                            const key=col(a,b.group),dim=b.kind==='chart'?'':col(a,b.detail);
+                            if(!map.has(key))map.set(key,new Map());
+                            const set=map.get(key);
+                            set.set(dim,(set.get(dim)||0)+num(col(a,b.key)));keys.add(dim);
+                        }
+                        if(b.kind==='pivot'){
+                            if(keys.size*map.size>1000)fail();
+                            const table=el(node,'table','','w-100'),head=el(table,'tr');
+                            el(head,'th');keys.forEach(k=>el(head,'th',k));
+                            for(const [k,set] of map){
+                                const line=el(table,'tr');el(line,'th',k);
+                                keys.forEach(v=>el(line,'td',set.get(v)||0));
+                            }
+                        }else{
+                            const max=Math.max(1,...[...map.values()].map(v=>Math.abs(v.get(''))));
+                            for(const [k,set] of map){
+                                const line=el(node,'div',k+' '+set.get(''));
+                                line.style.background='linear-gradient(to right,#a4d6ef '+Math.abs(set.get(''))/max*100+'%,transparent 0)';
+                            }
+                        }
+                    }else if(b.kind==='line') node.style.borderTop='1px solid';
                     else if(b.kind==='date')node.textContent=new Intl.DateTimeFormat(t('ja-JP','en-US')).format(new Date());
                     else if(b.kind==='check')node.textContent=['1','true','yes','on'].includes(String(col(first,b.key)).toLowerCase())?'☑':'☐';
                     else if(b.kind==='box'||b.kind==='oval')node.textContent='';
@@ -417,8 +457,9 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                             Number(lines.reduce((total,a)=>total+num(a[i]),0).toFixed(8)):i===0?t('合計','Total'):null),'th');
                         table.querySelectorAll('td,th').forEach(c=>c.style.padding='0.4mm');
                     } else {
-                        const v=value(b,first);
-                        if(docRows.some(a=>value(b,a)!==v)) fail();
+                        const ctx={rows:docRows,page:p+1,pages:count,cap:r.limit||20};
+                        const v=value(b,first,ctx);
+                        if(!b.expr&&docRows.some(a=>value(b,a,ctx)!==v)) fail();
                         if(['code','qr'].includes(b.kind)) {
                             if(v==null||!String(v)||String(v).length>256) fail();
                             const canvas=el(node,'canvas');
@@ -426,7 +467,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                             Object.assign(canvas.style,{width:'100%',height:'100%',objectFit:'contain',display:'block'});
                         } else node.textContent=(b.label||'')+fmt(v,b.format);
                     }
-                    if(node.clientHeight&&(node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1)) fail();
+                    if(node.clientHeight&&(node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1)) throw Error(t('部品の幅または高さを広げてください: ','Increase component width or height: ')+(blocks.indexOf(b)+1)+' '+kinds[b.kind]);
                 }
             }
         }
