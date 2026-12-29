@@ -10,10 +10,11 @@ $todayDow = $dayNames[date('w', strtotime($today))];
 
         <!-- 日付表示 -->
         <div class="gw-portal-date">
-            <?php echo date('Y年n月j日', strtotime($today)); ?> (<?php echo $todayDow; ?>)
-            <span class="today-badge">TODAY</span>
+            <?= get_locale() === 'en' ? date('D, M j, Y', strtotime($today)) : date('Y年n月j日', strtotime($today)) . ' (' . $todayDow . ')' ?>
+            <a class="float-end small" href="<?= BASE_PATH ?>/preferences/menu"><?= tr_text('表示設定', 'Customize') ?></a>
         </div>
 
+        <?php if (isset($homeParts['today'])): ?>
         <!-- 今日の予定 ウィジェット -->
         <div class="gw-widget">
             <div class="gw-widget-header">
@@ -25,9 +26,9 @@ $todayDow = $dayNames[date('w', strtotime($today))];
                     <?php endif; ?>
                 </div>
                 <div class="gw-widget-actions">
-                    <a href="<?php echo BASE_PATH; ?>/schedule/create" class="btn btn-sm btn-primary">
+                    <?php if ($featureGate->canCreate('schedule', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/schedule/create" class="btn btn-sm btn-primary">
                         <i class="fas fa-plus"></i> 予定登録
-                    </a>
+                    </a><?php endif; ?>
                     <a href="<?php echo BASE_PATH; ?>/schedule/organization-day?date=<?php echo $today; ?>&organization_id=<?php echo (int)$selectedOrganizationId; ?>" class="btn btn-sm btn-outline-secondary">
                         組織1日表示
                     </a>
@@ -70,6 +71,8 @@ $todayDow = $dayNames[date('w', strtotime($today))];
             </div>
         </div>
 
+        <?php endif; ?>
+        <?php if (isset($homeParts['week'])): ?>
         <!-- 週間スケジュール ウィジェット -->
         <div class="gw-widget">
             <div class="gw-widget-header">
@@ -190,8 +193,9 @@ $todayDow = $dayNames[date('w', strtotime($today))];
             </div>
         </div>
 
+        <?php endif; ?>
         <!-- タスク概要 ウィジェット -->
-        <?php if (isset($taskSummary) && !empty($taskSummary)): ?>
+        <?php if (isset($navItems['task']) && isset($taskSummary) && !empty($taskSummary)): ?>
         <div class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
@@ -275,6 +279,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
     <!-- ========== サイドバー ========== -->
     <div class="gw-portal-sidebar">
 
+        <?php if (isset($homeParts['inbox'])): ?>
         <!-- 未読メッセージ -->
         <div class="gw-widget">
             <div class="gw-widget-header">
@@ -286,7 +291,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
                     <?php endif; ?>
                 </div>
                 <div class="gw-widget-actions">
-                    <a href="<?php echo BASE_PATH; ?>/messages/compose" class="btn btn-sm btn-primary"><i class="fas fa-pen"></i></a>
+                    <?php if ($featureGate->canCreate('messages', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/messages/compose" class="btn btn-sm btn-primary"><i class="fas fa-pen"></i></a><?php endif; ?>
                     <a href="<?php echo BASE_PATH; ?>/messages/inbox" class="btn btn-sm btn-outline-secondary">受信箱</a>
                 </div>
             </div>
@@ -313,6 +318,8 @@ $todayDow = $dayNames[date('w', strtotime($today))];
             </div>
         </div>
 
+        <?php endif; ?>
+        <?php if (isset($homeParts['alerts'])): ?>
         <!-- 通知 -->
         <div class="gw-widget">
             <div class="gw-widget-header">
@@ -350,8 +357,9 @@ $todayDow = $dayNames[date('w', strtotime($today))];
             </div>
         </div>
 
+        <?php endif; ?>
         <!-- 期限切れタスク -->
-        <?php if (!empty($overdueTasks)): ?>
+        <?php if (isset($navItems['task']) && !empty($overdueTasks)): ?>
         <div class="gw-widget" style="border-color:var(--danger);">
             <div class="gw-widget-header" style="background:#fce8e6;">
                 <div class="gw-widget-title" style="color:var(--danger);">
@@ -403,6 +411,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         </div>
         <?php endif; ?>
 
+        <?php if (isset($homeParts['quick']) && array_filter(['schedule','messages','workflow','daily_report'], static function ($key) use ($featureGate, $currentUser) { return $featureGate->canCreate($key, $currentUser); })): ?>
         <!-- クイックリンク -->
         <div class="gw-widget">
             <div class="gw-widget-header">
@@ -413,21 +422,22 @@ $todayDow = $dayNames[date('w', strtotime($today))];
             </div>
             <div class="gw-widget-body with-padding">
                 <div class="d-grid gap-2">
-                    <a href="<?php echo BASE_PATH; ?>/schedule/create" class="btn btn-sm btn-outline-primary text-start">
+                    <?php if ($featureGate->canCreate('schedule', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/schedule/create" class="btn btn-sm btn-outline-primary text-start">
                         <i class="far fa-calendar-plus me-2"></i>予定登録
-                    </a>
-                    <a href="<?php echo BASE_PATH; ?>/messages/compose" class="btn btn-sm btn-outline-primary text-start">
+                    </a><?php endif; ?>
+                    <?php if ($featureGate->canCreate('messages', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/messages/compose" class="btn btn-sm btn-outline-primary text-start">
                         <i class="far fa-edit me-2"></i>メッセージ作成
-                    </a>
-                    <a href="<?php echo BASE_PATH; ?>/workflow/requests" class="btn btn-sm btn-outline-primary text-start">
+                    </a><?php endif; ?>
+                    <?php if ($featureGate->canCreate('workflow', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/workflow/requests" class="btn btn-sm btn-outline-primary text-start">
                         <i class="fas fa-file-alt me-2"></i>ワークフロー申請
-                    </a>
-                    <a href="<?php echo BASE_PATH; ?>/daily-report/create" class="btn btn-sm btn-outline-primary text-start">
+                    </a><?php endif; ?>
+                    <?php if ($featureGate->canCreate('daily_report', $currentUser)): ?><a href="<?php echo BASE_PATH; ?>/daily-report/create" class="btn btn-sm btn-outline-primary text-start">
                         <i class="fas fa-pencil-alt me-2"></i>日報作成
-                    </a>
+                    </a><?php endif; ?>
                 </div>
             </div>
         </div>
 
+        <?php endif; ?>
     </div>
 </div>

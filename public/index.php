@@ -921,6 +921,14 @@ $router->get('/settings/notification', function () {
 }, true);
 
 // ポータルリンク設定
+foreach (['/preferences/menu' => false, '/settings/menu' => true] as $menuRoute => $companyMenu) {
+    $editMenu = function () use ($companyMenu) {
+        (new Controllers\MenuController())->edit($companyMenu);
+    };
+    $router->get($menuRoute, $editMenu, true);
+    $router->post($menuRoute, $editMenu, true);
+}
+
 $router->get('/settings/portal-links', function () {
     $controller = new Controllers\SettingController();
     $controller->portalLinks();

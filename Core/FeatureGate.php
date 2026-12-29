@@ -8,6 +8,7 @@ class FeatureGate
     private $db;
     private $settingModel;
     private $settings = [];
+    private $overrides = [];
     private $userOverridesReady = null;
 
     private static $modules = [
@@ -18,6 +19,7 @@ class FeatureGate
         'workflow' => ['label_ja' => 'ワークフロー', 'label_en' => 'Workflow'],
         'task' => ['label_ja' => 'タスク', 'label_en' => 'Tasks'],
         'daily_report' => ['label_ja' => '日報', 'label_en' => 'Daily reports'],
+        'visual_boards' => ['label_ja' => 'ビジュアルボード', 'label_en' => 'Visual boards'],
         'bulletin' => ['label_ja' => '掲示板', 'label_en' => 'Bulletin board'],
         'webdatabase' => ['label_ja' => 'WEBデータベース', 'label_en' => 'Web database'],
         'address_book' => ['label_ja' => 'アドレス帳', 'label_en' => 'Address book'],
@@ -36,6 +38,21 @@ class FeatureGate
     public static function modules()
     {
         return self::$modules;
+    }
+
+    // Prime once per request rather than issuing two queries per menu item.
+    public function prepareMenu(array $user)
+    {
+        $rows = $this->db->fetchAll("SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'feature\_%'");
+        foreach ($rows as $row) $this->settings[$row['setting_key']] = $row['setting_value'];
+        foreach (self::$modules as $module => $labels) {
+            $this->settings["feature_{$module}_enabled"] ??= '1';
+        }
+        $id = $this->userId($user);
+        if ($id && $this->hasUserOverridesTable()) {
+            $rows = $this->db->fetchAll('SELECT module_key, can_access, can_create FROM module_user_permissions WHERE user_id = ?', [$id]);
+            $this->overrides[$id] = array_column($rows, null, 'module_key');
+        }
     }
 
     public function canAccess($moduleKey, $user = null)
@@ -109,6 +126,7 @@ class FeatureGate
     private function getUserOverride($moduleKey, $userId)
     {
         if ($userId <= 0 || !$this->hasUserOverridesTable()) return null;
+        if (isset($this->overrides[$userId])) return $this->overrides[$userId][$moduleKey] ?? null;
         return $this->db->fetch('SELECT can_access, can_create FROM module_user_permissions WHERE module_key = ? AND user_id = ? LIMIT 1', [$moduleKey, $userId]);
     }
 

@@ -22,6 +22,7 @@ $isJaLocale = get_locale() === 'ja';
                     <a href="<?= BASE_PATH ?>/settings" class="list-group-item list-group-item-action"><?= htmlspecialchars(t('settings.menu.basic')) ?></a>
                     <a href="<?= BASE_PATH ?>/settings/smtp" class="list-group-item list-group-item-action"><?= htmlspecialchars(t('settings.menu.smtp')) ?></a>
                     <a href="<?= BASE_PATH ?>/settings/notification" class="list-group-item list-group-item-action"><?= htmlspecialchars(t('settings.menu.notification')) ?></a>
+                    <a href="<?= BASE_PATH ?>/settings/menu" class="list-group-item list-group-item-action"><?= tr_text('全社メニュー設定', 'Company menu') ?></a>
                     <a href="<?= BASE_PATH ?>/settings/portal-links" class="list-group-item list-group-item-action"><?= htmlspecialchars(tr_text('ポータルリンク', 'Portal links')) ?></a>
                     <a href="<?= BASE_PATH ?>/settings/security" class="list-group-item list-group-item-action active"><?= htmlspecialchars(t('settings.menu.security')) ?></a>
                     <a href="#backup-management" class="list-group-item list-group-item-action"><?= htmlspecialchars(t('settings.menu.backup')) ?></a>
@@ -451,7 +452,7 @@ $isJaLocale = get_locale() === 'ja';
                     <h5 class="card-title mb-0"><?= htmlspecialchars(tr_text('機能・権限制御', 'Feature and permission controls')) ?></h5>
                 </div>
                 <div class="card-body">
-                    <form id="moduleFeatureSettingsForm">
+                    <form id="moduleFeatureSettingsForm" class="no-ajax">
                         <div class="alert alert-success d-none" id="moduleFeatureSuccessAlert"><?= htmlspecialchars(tr_text('設定を保存しました。', 'Settings saved.')) ?></div>
                         <div class="alert alert-danger d-none" id="moduleFeatureErrorAlert"></div>
                         <p class="text-muted small mb-3"><?= htmlspecialchars(tr_text('利用しない機能は全体で無効化できます。作成許可ロールはカンマ区切りで admin,manager,user を指定します。管理者は常に利用できます。', 'Disable modules company-wide. Creation roles are comma-separated admin,manager,user. Administrators always keep access.')) ?></p>

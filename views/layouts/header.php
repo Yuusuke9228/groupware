@@ -4,7 +4,7 @@
 $pageTitle = isset($title) ? $title : $appName;
 
 $currentPage = '';
-$requestUri = $_SERVER['REQUEST_URI'];
+$requestUri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
 $basePath = BASE_PATH;
 if ($basePath && strpos($requestUri, $basePath) === 0) {
@@ -30,7 +30,7 @@ foreach ($pageMap as $path => $page) {
             $currentPage = $page;
             break;
         }
-    } elseif (strpos($requestUri, $path) !== false) {
+    } elseif ($requestUri === $path || strpos($requestUri, $path . '/') === 0) {
         $currentPage = $page;
         break;
     }
@@ -63,16 +63,17 @@ $pwaEnabled = filter_var((string)$settingModel->get('pwa_enabled', '0'), FILTER_
 $pwaThemeColor = (string)$settingModel->get('pwa_theme_color', '#2b7de9');
 $pwaAppName = (string)$settingModel->get('pwa_app_name', $appName);
 $featureGate = new \Core\FeatureGate();
-$canUseModule = function ($moduleKey) use ($featureGate, $currentUser) {
-    return $featureGate->canAccess($moduleKey, $currentUser);
-};
 
+$navItems = [];
+$navVisible = [];
 if ($currentUser) {
+    $navItems = \Core\Navigation::available($featureGate, $currentUser);
+    $navVisible = \Core\Navigation::resolve(array_keys($navItems), ...\Core\Navigation::load((int)$currentUser['id']))['visible'];
     $messageModel = new \Models\Message();
-    $unreadMessageCount = $messageModel->getUnreadCount($currentUser['id']);
+    $unreadMessageCount = isset($navItems['messages']) ? $messageModel->getUnreadCount($currentUser['id']) : 0;
     $notificationModel = new \Models\Notification();
     $unreadNotificationCount = $notificationModel->getUnreadCount($currentUser['id']);
-    if (class_exists('\\Models\\Chat')) {
+    if (isset($navItems['chat']) && class_exists('\\Models\\Chat')) {
         try {
             $chatModel = new \Models\Chat();
             if (method_exists($chatModel, 'isReady') && $chatModel->isReady()) {
@@ -350,6 +351,7 @@ if ($currentUser) {
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/users/view/<?php echo $currentUser['id']; ?>"><i class="fas fa-user me-2"></i><?php echo htmlspecialchars(t('header.profile')); ?></a></li>
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/users/change-password/<?php echo $currentUser['id']; ?>"><i class="fas fa-key me-2"></i><?php echo htmlspecialchars(t('header.change_password')); ?></a></li>
+                    <li><a class="dropdown-item" href="<?= BASE_PATH ?>/preferences/menu"><i class="fas fa-list me-2"></i><?= tr_text('マイメニュー', 'My menu') ?></a></li>
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/notifications/settings"><i class="fas fa-cog me-2"></i><?php echo htmlspecialchars(t('header.notification_settings')); ?></a></li>
                     <?php if ($this->auth->isAdmin()): ?>
                         <li><hr class="dropdown-divider"></li>
@@ -374,142 +376,22 @@ if ($currentUser) {
             <i class="fas fa-chevron-left"></i>
         </div>
         <ul class="gw-module-list" id="moduleList">
+            <?php foreach ($navVisible as $navKey):
+                [$navPath, $navIcon, $navLabel] = $navItems[$navKey];
+                $navCount = ['messages' => $unreadMessageCount, 'notifications' => $unreadNotificationCount][$navKey] ?? 0;
+            ?>
             <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'home' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_portal.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.top')); ?></span>
-                </a>
-            </li>
-            <?php if ($canUseModule('schedule')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'schedule' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/schedule">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_schedule.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.schedule')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('messages')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'messages' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/messages/inbox">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_message.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.messages')); ?></span>
-                    <?php if ($unreadMessageCount > 0): ?>
-                        <span class="gw-module-badge"><?php echo $unreadMessageCount; ?></span>
+                <a class="gw-module-link <?= $currentPage === str_replace('_', '-', $navKey) ? 'active' : '' ?>" href="<?= BASE_PATH . $navPath ?>">
+                    <img src="<?= BASE_PATH ?>/img_icon/<?= $navIcon ?>" alt="" class="gw-module-icon">
+                    <span class="gw-module-label"><?= htmlspecialchars($navLabel) ?></span>
+                    <?php if ($navKey === 'chat'): ?>
+                        <span id="chatModuleBadge" class="gw-module-badge <?= $unreadChatCount ? '' : 'd-none' ?>"><?= (int)$unreadChatCount ?></span>
+                    <?php elseif ($navCount): ?>
+                        <span class="gw-module-badge"><?= (int)$navCount ?></span>
                     <?php endif; ?>
                 </a>
             </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('workflow')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'chat' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/chat">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_chat.png" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(tr_text('チャット', 'Chat')); ?></span>
-                    <span id="chatModuleBadge" class="gw-module-badge <?php echo $unreadChatCount > 0 ? '' : 'd-none'; ?>"><?php echo (int)$unreadChatCount; ?></span>
-                </a>
-            </li>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'workflow' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/workflow">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_workflow.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.workflow')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('task')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'task' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/task">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_todo.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.task')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('daily_report')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'daily-report' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/daily-report">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_report.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.daily_report')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'visual-boards' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/visual-boards">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_project_management.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(tr_text('Visual Boards', 'Visual Boards')); ?></span>
-                </a>
-            </li>
-            <?php if ($canUseModule('bulletin')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'bulletin' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/bulletin">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_bulletin.svg" alt="" class="gw-module-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';">
-                    <i class="fas fa-clipboard-list" style="display:none;font-size:24px;color:#5b9bd5;"></i>
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.bulletin')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('webdatabase')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'webdatabase' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/webdatabase">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_appsuite.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.webdatabase')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('address_book')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'address-book' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/address-book">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_address_book.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.address_book')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('facility')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'facility' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/facility">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_equipment_reservation.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.facility')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('files')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'file-share' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/file-share">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_drive.svg" alt="" class="gw-module-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';">
-                    <i class="fas fa-cloud" style="display:none;font-size:24px;color:#5b9bd5;"></i>
-                    <span class="gw-module-label"><?php echo htmlspecialchars(tr_text('ファイル共有', 'File Sharing')); ?></span>
-                </a>
-            </li>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'files' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/files">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_cabinet.svg" alt="" class="gw-module-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';">
-                    <i class="fas fa-folder-open" style="display:none;font-size:24px;color:#f0ad4e;"></i>
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.file_management')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <?php if ($canUseModule('integrations')): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'integrations' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/integrations">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_smartphone.png" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('menu.integrations')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'notifications' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/notifications">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_info.svg" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('header.notifications')); ?></span>
-                    <?php if ($unreadNotificationCount > 0): ?>
-                        <span class="gw-module-badge"><?php echo $unreadNotificationCount; ?></span>
-                    <?php endif; ?>
-                </a>
-            </li>
-            <?php if ($this->auth->isAdmin()): ?>
-            <li class="gw-module-item">
-                <a class="gw-module-link <?php echo $currentPage === 'settings' ? 'active' : ''; ?>" href="<?php echo BASE_PATH; ?>/settings">
-                    <img src="<?php echo BASE_PATH; ?>/img_icon/icon_management_function.png" alt="" class="gw-module-icon">
-                    <span class="gw-module-label"><?php echo htmlspecialchars(t('header.system_settings')); ?></span>
-                </a>
-            </li>
-            <?php endif; ?>
+            <?php endforeach; ?>
         </ul>
         <!-- モバイル: 右スクロールインジケータ -->
         <div class="nav-scroll-indicator nav-scroll-right" id="navScrollRight">

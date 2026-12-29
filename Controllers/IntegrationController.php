@@ -32,6 +32,7 @@ class IntegrationController extends Controller
         if ($requireAuth && !$this->auth->check()) {
             $this->redirect(BASE_PATH . '/login');
         }
+        if ($requireAuth) (new \Core\FeatureGate())->enforceAccess('integrations', $this->auth->user());
     }
 
     public function index()

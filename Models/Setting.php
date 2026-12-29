@@ -20,7 +20,7 @@ class Setting
      */
     public function getAll()
     {
-        $sql = "SELECT * FROM settings ORDER BY setting_key";
+        $sql = "SELECT * FROM settings WHERE LEFT(setting_key, 16) <> 'navigation_user_' ORDER BY setting_key";
         return $this->db->fetchAll($sql);
     }
 

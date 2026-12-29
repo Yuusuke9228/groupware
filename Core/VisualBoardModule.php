@@ -18,6 +18,7 @@ class VisualBoardModule extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new FeatureGate())->enforceAccess('visual_boards', $this->auth->user());
         $this->db = Database::getInstance();
         $this->visualBoardModel = new VisualBoard();
         $this->teamModel = new Team();
@@ -193,6 +194,7 @@ class VisualBoardModule extends Controller
     public function createBoard()
     {
         $this->requireAuthForPage();
+        (new FeatureGate())->enforceCreate('visual_boards', $this->auth->user());
         $userId = (int)$this->auth->id();
         $teams = $this->teamModel->getUserTeams($userId);
         $organizations = $this->getSelectableOrganizations($userId);
@@ -322,6 +324,7 @@ class VisualBoardModule extends Controller
             return ['error' => tr_text('認証が必要です', 'Authentication is required.'), 'code' => 401];
         }
 
+        (new FeatureGate())->enforceCreate('visual_boards', $this->auth->user());
         $userId = (int)$this->auth->id();
         $name = trim((string)($data['name'] ?? ''));
         $ownerType = (string)($data['owner_type'] ?? '');

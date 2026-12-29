@@ -284,6 +284,10 @@ class SettingController extends Controller
 
         try {
             foreach ($data as $key => $value) {
+                if (stripos($key, 'navigation_') === 0) {
+                    $failed[] = $key;
+                    continue;
+                }
                 // セキュリティ上の理由でキーをフィルタリング
                 if (preg_match('/^[a-zA-Z0-9_]+$/', $key)) {
                     try {
@@ -441,6 +445,7 @@ class SettingController extends Controller
             case 'feature_schedule_enabled':
             case 'feature_facility_enabled':
             case 'feature_messages_enabled':
+            case 'feature_visual_boards_enabled':
             case 'feature_chat_enabled':
             case 'feature_workflow_enabled':
             case 'feature_task_enabled':

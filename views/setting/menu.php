@@ -1,0 +1,73 @@
+<div class="container py-3" style="max-width:880px">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <h1 class="h4"><?= htmlspecialchars($title) ?></h1>
+        <?php if ($this->auth->isAdmin()): ?>
+        <a href="<?= BASE_PATH . ($company ? '/preferences/menu' : '/settings/menu') ?>"><?= $company ? tr_text('マイメニュー','My menu') : tr_text('全社メニュー設定','Company menu') ?></a>
+        <?php endif; ?>
+    </div>
+    <?php if ($saved): ?><div role="status" class="alert alert-success"><?= tr_text('設定を保存しました。','Settings saved.') ?></div><?php endif; ?>
+    <p><?= tr_text('非表示にしても、ここから開けます。固定項目は常に先頭です。','Hidden apps still open here. Pinned apps always appear first.') ?>
+    <?php if ($company): ?>
+        <?= tr_text('標準配置は個人設定がない場合に適用します。利用自体を禁止するには','Defaults apply when no personal layout exists. To restrict access, use') ?>
+        <a href="<?= BASE_PATH ?>/settings/security#moduleFeatureSettingsForm"><?= tr_text('機能・権限制御','Feature and permission controls') ?></a>
+    <?php endif; ?></p>
+    <form class="no-ajax" method="post" action="<?= htmlspecialchars($menuAction) ?>" id="menu-editor">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+        <?php if ($company): ?>
+        <label class="mb-3"><input type="checkbox" name="locked" <?= $layout['locked'] ? 'checked' : '' ?>> <?= tr_text('全員に標準配置を適用し、個人設定を一時停止','Enforce company layout and pause personal settings') ?></label>
+        <?php elseif (!$editable): ?>
+        <p class="alert alert-info"><?= tr_text('管理者が配置を指定しています。','Your administrator manages this layout.') ?></p>
+        <?php endif; ?>
+        <fieldset class="mb-3">
+            <legend class="fs-6 fw-bold"><?= tr_text('ホームに表示する情報', 'Home widgets') ?></legend>
+            <?php foreach ($layout['widgets'] as $part => $caption): ?>
+                <label class="me-3 mb-1"><input type="checkbox" name="widgets[]" value="<?= $part ?>" <?= in_array($part,$layout['enabled'],true) ? 'checked' : '' ?> <?= $editable ? '' : 'disabled' ?>> <?= htmlspecialchars($caption) ?></label>
+            <?php endforeach; ?>
+        </fieldset>
+        <div class="card mb-3">
+            <div class="card-body">
+                <strong><?= tr_text('スマホ下部のプレビュー','Mobile shortcut preview') ?></strong>
+                <div class="d-flex gap-2 flex-wrap mt-2" aria-live="polite">
+                    <span class="badge bg-primary"><?= htmlspecialchars($catalog['home'][2]) ?></span>
+                    <span id="menu-preview" class="d-flex gap-2 flex-wrap"></span>
+                </div>
+            </div>
+        </div>
+        <?php if ($editable): ?>
+        <div class="d-flex gap-2 align-items-center mb-2 flex-wrap">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-preset="basic"><?= tr_text('基本だけ','Essentials') ?></button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-preset="all"><?= tr_text('すべて表示','Show all') ?></button>
+            <small><?= tr_text('ドラッグまたは矢印で並べ替え','Drag or use arrows to reorder') ?></small>
+        </div>
+        <?php endif; ?>
+        <ul class="list-group" id="menu-order">
+        <?php foreach ($layout['order'] as $key):
+            [$url, $icon, $label] = $catalog[$key];
+            $pinned = in_array($key, $layout['pinned'], true);
+            $movable = $editable && ($company || !$pinned);
+        ?>
+            <li class="list-group-item d-flex gap-2 align-items-center px-2" draggable="<?= $movable ? 'true' : 'false' ?>">
+                <input type="hidden" name="order[]" value="<?= $key ?>">
+                <img src="<?= BASE_PATH ?>/img_icon/<?= $icon ?>" alt="" draggable="false" width="24" height="24">
+                <a class="me-auto text-break" draggable="false" href="<?= BASE_PATH . $url ?>" data-mobile="<?= htmlspecialchars($key === 'workflow' ? t('menu.approvals') : $label) ?>"><?= htmlspecialchars($label) ?></a>
+                <label><input type="checkbox" name="shown[]" value="<?= $key ?>" <?= in_array($key,$layout['visible'],true) ? 'checked' : '' ?> <?= !$movable ? 'disabled' : '' ?>> <?= tr_text('表示','Show') ?></label>
+                <?php if ($company): ?>
+                    <label><input type="checkbox" name="pinned[]" value="<?= $key ?>" <?= $pinned ? 'checked' : '' ?>> <?= tr_text('固定','Pin') ?></label>
+                <?php elseif ($pinned): ?><span class="badge bg-secondary"><?= tr_text('固定','Pinned') ?></span><?php endif; ?>
+                <?php if ($movable): ?>
+                <?php foreach (['up'=>tr_text('上へ','Move up'),'down'=>tr_text('下へ','Move down')] as $dir => $hint): ?>
+                    <button type="button" class="btn btn-sm btn-light" data-dir="<?= $dir ?>" aria-label="<?= htmlspecialchars($label . ' ' . $hint) ?>"><i class="fas fa-chevron-<?= $dir ?>"></i></button>
+                <?php endforeach; ?>
+                <?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+        </ul>
+        <?php if ($editable): ?>
+        <div class="py-3 d-flex justify-content-between bg-white sticky-bottom" style="bottom:var(--mobile-nav-height, 0)">
+            <button class="btn btn-outline-secondary" name="action" value="reset" data-confirm="<?= tr_text('配置を初期化しますか？','Reset this layout?') ?>"><?= $company ? tr_text('初期配置に戻す','Restore original layout') : tr_text('全社標準に戻す','Use company defaults') ?></button>
+            <button class="btn btn-primary" name="action" value="save"><?= tr_text('保存','Save') ?></button>
+        </div>
+        <?php endif; ?>
+    </form>
+</div>
+<script src="<?= BASE_PATH ?>/js/menu-editor.js?v=<?= filemtime(__DIR__.'/../../public/js/menu-editor.js') ?>"></script>

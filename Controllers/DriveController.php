@@ -59,6 +59,7 @@ class DriveController extends Controller
         if (!$this->ensureAuthenticated()) {
             return;
         }
+        (new \Core\FeatureGate())->enforceCreate('file_share', $this->auth->user());
 
         $currentUser = $this->auth->user();
         $orgOptions = $this->getSelectableOrganizations($currentUser);
@@ -80,6 +81,7 @@ class DriveController extends Controller
         if (!$this->ensureAuthenticated()) {
             return;
         }
+        (new \Core\FeatureGate())->enforceCreate('file_share', $this->auth->user());
 
         if (!$this->validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $_SESSION['flash_error'] = tr_text('不正なリクエストです。', 'Invalid request.');
@@ -288,6 +290,7 @@ class DriveController extends Controller
         if (!$this->ensureAuthenticated()) {
             return;
         }
+        (new \Core\FeatureGate())->enforceCreate('file_share', $this->auth->user());
 
         $itemId = (int)($params['id'] ?? 0);
         if (!$this->validateCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -525,6 +528,7 @@ class DriveController extends Controller
     private function ensureAuthenticated()
     {
         if ($this->auth->check()) {
+            (new \Core\FeatureGate())->enforceAccess('file_share', $this->auth->user());
             return true;
         }
         $this->redirect(BASE_PATH . '/login');

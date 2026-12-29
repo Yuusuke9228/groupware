@@ -24,34 +24,23 @@
 
 <!-- モバイル ボトムナビゲーション -->
 <nav class="mobile-quick-nav d-lg-none">
-    <a href="<?= BASE_PATH ?>/" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'home') ? 'active' : '' ?>">
-        <i class="fas fa-home"></i>
-        <span><?php echo htmlspecialchars(t('menu.top')); ?></span>
-    </a>
-    <a href="<?= BASE_PATH ?>/schedule" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'schedule') ? 'active' : '' ?>">
-        <i class="far fa-calendar-alt"></i>
-        <span><?php echo htmlspecialchars(t('menu.schedule')); ?></span>
-    </a>
-    <a href="<?= BASE_PATH ?>/messages/inbox" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'messages') ? 'active' : '' ?>">
-        <i class="far fa-envelope"></i>
-        <span><?php echo htmlspecialchars(t('menu.messages')); ?></span>
-        <?php if (isset($unreadMessageCount) && $unreadMessageCount > 0): ?>
-            <span class="nav-badge"><?= $unreadMessageCount ?></span>
+    <?php foreach (array_slice($navVisible ?? [], 0, 6) as $navKey):
+        [$navPath, $navIcon, $navLabel] = $navItems[$navKey];
+        if ($navKey === 'workflow') {
+            $navPath = '/workflow/approvals';
+            $navLabel = t('menu.approvals');
+        }
+    ?>
+    <a href="<?= BASE_PATH . $navPath ?>" class="mobile-quick-nav-item <?= $currentPage === str_replace('_', '-', $navKey) ? 'active' : '' ?>">
+        <img width="22" height="22" alt="" src="<?= BASE_PATH ?>/img_icon/<?= $navIcon ?>">
+        <span class="text-truncate mw-100"><?= htmlspecialchars($navLabel) ?></span>
+        <?php if ($navKey === 'chat'): ?>
+            <span id="chatMobileBadge" class="nav-badge <?= $unreadChatCount ? '' : 'd-none' ?>"><?= (int)$unreadChatCount ?></span>
+        <?php elseif ($navKey === 'messages' && $unreadMessageCount): ?>
+            <span class="nav-badge"><?= (int)$unreadMessageCount ?></span>
         <?php endif; ?>
     </a>
-    <a href="<?= BASE_PATH ?>/chat" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'chat') ? 'active' : '' ?>">
-        <i class="fas fa-comments"></i>
-        <span><?= htmlspecialchars(tr_text('チャット', 'Chat')) ?></span>
-        <span id="chatMobileBadge" class="nav-badge <?= (isset($unreadChatCount) && $unreadChatCount > 0) ? '' : 'd-none' ?>"><?= (int)($unreadChatCount ?? 0) ?></span>
-    </a>
-    <a href="<?= BASE_PATH ?>/workflow/approvals" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'workflow') ? 'active' : '' ?>">
-        <i class="fas fa-check-circle"></i>
-        <span><?php echo htmlspecialchars(t('menu.approvals')); ?></span>
-    </a>
-    <a href="<?= BASE_PATH ?>/task" class="mobile-quick-nav-item <?= (isset($currentPage) && $currentPage === 'task') ? 'active' : '' ?>">
-        <i class="fas fa-tasks"></i>
-        <span><?php echo htmlspecialchars(t('menu.task')); ?></span>
-    </a>
+    <?php endforeach; ?>
 </nav>
 
 <div class="footer-spacer"></div>
@@ -59,7 +48,7 @@
 <!-- アプリケーションJSファイル -->
 <?php $appJsVersion = @filemtime(__DIR__ . '/../../public/js/app.js') ?: time(); ?>
 <script src="<?= BASE_PATH ?>/js/app.js?v=<?= $appJsVersion ?>"></script>
-<?php if (!empty($currentUser)): ?>
+<?php if (in_array('chat', $navVisible ?? [], true)): ?>
 <script>
 (function() {
     function updateChatBadge(count) {

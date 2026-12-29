@@ -47,6 +47,11 @@ class HomeController extends Controller
         // 現在のユーザーID
         $userId = $this->auth->id();
         $user = $this->auth->user();
+        $gate = new \Core\FeatureGate();
+        $homeModules = \Core\Navigation::available($gate, $user);
+        $homeLayout = \Core\Navigation::resolve(array_keys($homeModules), ...\Core\Navigation::load((int)$userId));
+        $parts = array_fill_keys($homeLayout['enabled'], true);
+        $showSchedule = isset($parts['today']) || isset($parts['week']);
 
         // 現在の日付
         $today = date('Y-m-d');
@@ -76,15 +81,15 @@ class HomeController extends Controller
         $currentWeekEndDate = $weekEnd->format('Y-m-d');
 
         // デフォルト組織（主所属）を解決
-        $selectedOrganizationId = $this->resolveDefaultOrganizationId($userId);
+        $selectedOrganizationId = $showSchedule ? $this->resolveDefaultOrganizationId($userId) : null;
         $organizationScopeIds = $this->getOrganizationScopeIds($selectedOrganizationId);
 
         // 選択された週の組織スケジュール取得
-        $weekSchedules = $this->getOrganizationSchedulesByDateRange(
+        $weekSchedules = isset($parts['week']) ? $this->getOrganizationSchedulesByDateRange(
             $currentWeekStartDate,
             $currentWeekEndDate,
             $organizationScopeIds
-        );
+        ) : [];
 
 
         // 終日予定の重複防止：同じスケジュール ID を持つ終日予定が複数の日付で表示されないようフィルタリング
@@ -110,20 +115,21 @@ class HomeController extends Controller
         });
 
         // 今日の組織スケジュール取得
-        $todaySchedules = $this->getOrganizationSchedulesByDateRange(
+        $todaySchedules = isset($parts['today']) ? $this->getOrganizationSchedulesByDateRange(
             $today,
             $today,
             $organizationScopeIds
-        );
+        ) : [];
 
         // 未読メッセージ取得（最新5件）
-        $unreadMessages = $this->getUnreadMessages($userId, 5);
+        $unreadMessages = isset($parts['inbox']) ? $this->getUnreadMessages($userId, 5) : [];
 
         // 未読通知取得（最新5件）
-        $unreadNotifications = $this->notificationModel->getUnread($userId, 5);
+        $unreadNotifications = isset($parts['alerts']) ? $this->notificationModel->getUnread($userId, 5) : [];
 
         // 未読メッセージ数
-        $unreadMessageCount = $this->messageModel->getUnreadCount($userId);
+        $unreadMessageCount = (new \Core\FeatureGate())->canAccess('messages', $this->auth->user())
+            ? $this->messageModel->getUnreadCount($userId) : 0;
 
         // 未読通知数
         $unreadNotificationCount = $this->notificationModel->getUnreadCount($userId);
@@ -137,18 +143,18 @@ class HomeController extends Controller
         }
 
         // 組織一覧を取得
-        $organizations = $this->organizationModel->getAll();
+        $organizations = isset($parts['week']) ? $this->organizationModel->getAll() : [];
         $selectedOrganization = $selectedOrganizationId ? $this->organizationModel->getById($selectedOrganizationId) : null;
 
         // タスク関連の情報を取得
-        $taskSummary = $this->taskModel->getUserTasksSummary($userId);
-        $upcomingTasks = $this->taskModel->getUserUpcomingTasks($userId, 5);
-        $overdueTasks = $this->taskModel->getUserOverdueTasks($userId, 5);
-        $boards = $this->taskModel->getUserBoards($userId);
-        $portalLinks = $this->getPortalLinks();
+        $taskSummary = isset($parts['tasks']) ? $this->taskModel->getUserTasksSummary($userId) : [];
+        $upcomingTasks = isset($parts['tasks']) ? $this->taskModel->getUserUpcomingTasks($userId, 5) : [];
+        $overdueTasks = isset($parts['tasks']) ? $this->taskModel->getUserOverdueTasks($userId, 5) : [];
+        $boards = isset($parts['tasks']) ? $this->taskModel->getUserBoards($userId) : [];
+        $portalLinks = isset($parts['portal']) ? $this->getPortalLinks() : [];
 
         // 組織メンバーとユーザー別スケジュールを取得
-        $orgMembers = $selectedOrganizationId
+        $orgMembers = isset($parts['week']) && $selectedOrganizationId
             ? $this->userModel->getUsersByOrganization($selectedOrganizationId, true)
             : [];
 
@@ -199,7 +205,8 @@ class HomeController extends Controller
         }
 
         $viewData = [
-            'title' => 'ホーム',
+            'title' => tr_text('ホーム', 'Home'),
+            'homeParts' => $parts,
             'today' => $today,
             'selectedOrganizationId' => $selectedOrganizationId,
             'weekDates' => $weekDates,
@@ -221,7 +228,7 @@ class HomeController extends Controller
             'overdueTasks' => $overdueTasks,
             'boards' => $boards,
             'portalLinks' => $portalLinks,
-            'jsFiles' => ['home.js', 'task.js'] // task.jsを追加
+            'jsFiles' => isset($parts['tasks']) ? ['home.js', 'task.js'] : ['home.js'] // task.jsを追加
         ];
 
         $this->view('home/index', $viewData);
@@ -259,7 +266,8 @@ class HomeController extends Controller
         $userId = $this->auth->id();
 
         // 未読メッセージ数
-        $unreadMessageCount = $this->messageModel->getUnreadCount($userId);
+        $unreadMessageCount = (new \Core\FeatureGate())->canAccess('messages', $this->auth->user())
+            ? $this->messageModel->getUnreadCount($userId) : 0;
 
         // 未読通知数
         $unreadNotificationCount = $this->notificationModel->getUnreadCount($userId);
