@@ -910,7 +910,11 @@ class WorkflowController extends Controller
             return ['error' => 'Permission denied', 'code' => 403];
         }
 
-        $id = $params['id'] ?? null;
+        $id = $params['field_id'] ?? null;
+        if (!ctype_digit((string)$id) || !ctype_digit((string)$params['id']) ||
+            !$this->model->hasTemplateChild((int)$params['id'], (int)$id, false)) {
+            return ['error'=>'Not found','code'=>404];
+        }
         if (!$id) {
             return ['error' => 'Invalid field ID', 'code' => 400];
         }
@@ -952,7 +956,11 @@ class WorkflowController extends Controller
             return ['error' => 'Permission denied', 'code' => 403];
         }
 
-        $id = $params['id'] ?? null;
+        $id = $params['field_id'] ?? null;
+        if (!ctype_digit((string)$id) || !ctype_digit((string)$params['id']) ||
+            !$this->model->hasTemplateChild((int)$params['id'], (int)$id, false)) {
+            return ['error'=>'Not found','code'=>404];
+        }
         if (!$id) {
             return ['error' => 'Invalid field ID', 'code' => 400];
         }
@@ -1034,7 +1042,11 @@ class WorkflowController extends Controller
             return ['error' => 'Permission denied', 'code' => 403];
         }
 
-        $id = $params['id'] ?? null;
+        $id = $params['step_id'] ?? null;
+        if (!ctype_digit((string)$id) || !ctype_digit((string)$params['id']) ||
+            !$this->model->hasTemplateChild((int)$params['id'], (int)$id, true)) {
+            return ['error'=>'Not found','code'=>404];
+        }
         if (!$id) {
             return ['error' => 'Invalid step ID', 'code' => 400];
         }
@@ -1076,7 +1088,11 @@ class WorkflowController extends Controller
             return ['error' => 'Permission denied', 'code' => 403];
         }
 
-        $id = $params['id'] ?? null;
+        $id = $params['step_id'] ?? null;
+        if (!ctype_digit((string)$id) || !ctype_digit((string)$params['id']) ||
+            !$this->model->hasTemplateChild((int)$params['id'], (int)$id, true)) {
+            return ['error'=>'Not found','code'=>404];
+        }
         if (!$id) {
             return ['error' => 'Invalid step ID', 'code' => 400];
         }

@@ -1,6 +1,8 @@
 # TeamSpace
 
-**日本語** · [English guide](README.en.md) · [公開デモ](https://groupware.yuus-program.com/login) · [v1.7.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.7.0) · [導入手順](#setup)
+**日本語** · [English guide](README.en.md) · [公開デモ](https://groupware.yuus-program.com/login) · [v1.8.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.8.0) · [導入手順](#setup)
+
+**v1.8.0**：ホームのカードをドラッグして自由に配置・リサイズ。WEBDBの集計を最大3件までホームに表示できます。[更新手順とテスト結果](docs/releases/v1.8.0.md)
 
 **v1.7.0**：部署・役職ごとのメニュー、ホームの配置設定、複数台帳の横断検索・集計と条件通知を追加しました。[更新手順と設定例](docs/releases/v1.7.0.md)
 
@@ -267,7 +269,7 @@ return [
 return [
     'app' => [
         'name'     => 'GroupWare',
-        'version'  => 'v1.7.0',
+        'version'  => 'v1.8.0',
         'timezone' => 'Asia/Tokyo',
         'debug'    => false,        // 本番環境では false に設定
         'url'      => 'https://your-domain.com'

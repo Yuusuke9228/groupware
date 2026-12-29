@@ -265,6 +265,12 @@ class Workflow
     /**
      * フォームフィールドを追加
      */
+    public function hasTemplateChild(int $parent, int $id, bool $step): bool
+    {
+        $table = $step ? 'workflow_route_definitions' : 'workflow_form_definitions';
+        return (bool)$this->db->fetch("SELECT 1 FROM $table WHERE template_id=? AND id=?", [$parent,$id]);
+    }
+
     public function addFormField($data)
     {
         $sql = "INSERT INTO workflow_form_definitions (
@@ -289,7 +295,7 @@ class Workflow
             $data['help_text'] ?? null,
             $data['options'] ?? null,
             $data['validation'] ?? null,
-            $data['is_required'] ? 1 : 0,
+            !empty($data['is_required']) ? 1 : 0,
             $data['sort_order'] ?? 0
         ]);
 
@@ -321,7 +327,7 @@ class Workflow
             $data['help_text'] ?? null,
             $data['options'] ?? null,
             $data['validation'] ?? null,
-            $data['is_required'] ? 1 : 0,
+            !empty($data['is_required']) ? 1 : 0,
             $data['sort_order'] ?? 0,
             $id
         ]);
@@ -384,9 +390,9 @@ class Workflow
             $data['approver_type'],
             $data['approver_id'] ?? null,
             $data['dynamic_approver_field_id'] ?? null,
-            $data['allow_delegation'] ? 1 : 0,
-            $data['allow_self_approval'] ? 1 : 0,
-            $data['parallel_approval'] ? 1 : 0,
+            !empty($data['allow_delegation']) ? 1 : 0,
+            !empty($data['allow_self_approval']) ? 1 : 0,
+            !empty($data['parallel_approval']) ? 1 : 0,
             $data['approval_condition'] ?? null,
             $data['sort_order'] ?? 0
         ]);
@@ -420,9 +426,9 @@ class Workflow
             $data['approver_type'],
             $data['approver_id'] ?? null,
             $data['dynamic_approver_field_id'] ?? null,
-            $data['allow_delegation'] ? 1 : 0,
-            $data['allow_self_approval'] ? 1 : 0,
-            $data['parallel_approval'] ? 1 : 0,
+            !empty($data['allow_delegation']) ? 1 : 0,
+            !empty($data['allow_self_approval']) ? 1 : 0,
+            !empty($data['parallel_approval']) ? 1 : 0,
             $data['approval_condition'] ?? null,
             $data['sort_order'] ?? 0,
             $id

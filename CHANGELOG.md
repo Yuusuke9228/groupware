@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.8.0
+
+- [自由配置ダッシュボード、WEBDB集計カード、日報・ワークフローなどのAPI修正](docs/releases/v1.8.0.md)
+
 ## v1.7.0
 
 - [組織別ポータル、検索・集計、条件通知、権限とPDFの改善](docs/releases/v1.7.0.md)

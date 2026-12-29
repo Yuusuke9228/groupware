@@ -37,6 +37,29 @@ const types='text textarea number date datetime select radio checkbox file user 
             return obj.data;
         };
         const name='QA'+stamp+role;
+        const empty=await page.request.post(base+'/api/daily-report/template',{data:{title:name},headers:{Accept:'application/json'}});
+        assert.equal(empty.status(),400);
+        const templateData={title:name,content:'QA',sections:[{title:'Overview'}]};
+        const tid=Number((await request('POST','daily-report/template',templateData)).id);
+        await request('POST','daily-report/template/'+tid,{...templateData,title:name+' updated'});
+        assert.equal(sql('SELECT title FROM daily_report_templates WHERE id='+tid),name+' updated');
+        await request('DELETE','daily-report/template/'+tid);
+        assert.equal(sql('SELECT COUNT(*) FROM daily_report_templates WHERE id='+tid),'0');
+        const goal={target_month:'2088-05',target_amount:1200,memo:name};
+        await request('POST','daily-report/targets',goal);
+        await request('POST','daily-report/targets',{...goal,target_amount:3200});
+        const gid=Number(sql("SELECT id FROM daily_report_monthly_targets WHERE user_id="+uid+" AND memo='"+name+"' AND target_amount=3200"));
+        assert(gid);
+        await request('DELETE','daily-report/targets/'+gid);
+        assert.equal(sql('SELECT COUNT(*) FROM daily_report_monthly_targets WHERE id='+gid),'0');
+        const master='daily-report/master/industry';
+        if(role==='admin'){
+            const mid=Number((await request('POST',master,{name})).id);
+            await request('POST',master,{id:mid,name:name+' updated'});
+            assert.equal(sql('SELECT name FROM daily_report_industries WHERE id='+mid),name+' updated');
+            await request('DELETE',master+'/'+mid);
+            assert.equal(sql('SELECT COUNT(*) FROM daily_report_industries WHERE id='+mid),'0');
+        }else await request('POST',master,{name},true);
         const unique=await request('GET','organizations/check-code?code='+name);
         assert.equal(unique.unique,true);
         for(const path of ['schedule/day','schedule/week','schedule/month','schedule/organization-week','schedule/organization-day','schedule/organization-month','notifications/unread','home/unread-counts','messages/unread-count','chat/unread-count','active-users','organizations/tree']){
@@ -104,6 +127,20 @@ const types='text textarea number date datetime select radio checkbox file user 
         }
         if(role==='admin') template=(await request('POST','workflow/templates',{name,status:'active',description:'QA'})).id;
         else await request('POST','workflow/templates',{name},true);
+        for(const [child,table,col,payload] of [
+            ['form-fields','workflow_form_definitions','label',{field_id:'demo',field_type:'text',label:'Test'}],
+            ['route-steps','workflow_route_definitions','step_name',{step_number:1,step_name:'Test',approver_type:'user',approver_id:1}]
+        ]) {
+            const prefix='workflow/templates/'+template+'/'+child;
+            if(role!=='admin'){await request('POST',prefix,payload,true);continue;}
+            const cid=Number((await request('POST',prefix,payload)).id);
+            await request('POST',prefix+'/'+cid,{...payload,[col]:'Updated'});
+            assert.equal(sql('SELECT '+col+' FROM '+table+' WHERE id='+cid),'Updated');
+            const bad=await page.request.delete(base+'/api/workflow/templates/99999999/'+child+'/'+cid);
+            assert.equal(bad.status(),404);
+            await request('DELETE',prefix+'/'+cid);
+            assert.equal(sql('SELECT COUNT(*) FROM '+table+' WHERE id='+cid),'0');
+        }
         const wf={title:name,template_id:template,status:'draft',form_data:{}};
         const req=await request('POST','workflow/requests',wf);
         await request('GET','workflow/requests/'+req.id);

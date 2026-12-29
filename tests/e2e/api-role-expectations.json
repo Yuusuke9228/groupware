@@ -1,0 +1,902 @@
+{
+  "POST /i18n/translate": {
+    "user": "422:rejected",
+    "manager": "422:rejected",
+    "admin": "422:rejected"
+  },
+  "GET /organizations": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /organizations/tree": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /organizations/check-code": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /organizations/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /organizations": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /organizations/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /organizations/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /organizations/:id/move": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "GET /organizations/:id/users": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /users": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /users/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /users/:id/organizations": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /users": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /users/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /users/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /users/:id/change-password": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /users/:id/primary-organization": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "GET /schedule/day": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /schedule/week": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /schedule/month": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /schedule/range": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /schedule/organization-week": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /schedule/organization-day": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /schedule/organization-month": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /schedule/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /schedule": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /schedule/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "DELETE /schedule/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /schedule/:id/participation-status": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /schedule/:id/participants": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "DELETE /schedule/:id/participants": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /schedule/:id/organizations": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "DELETE /schedule/:id/organizations": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /active-users": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /workflow/templates": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /workflow/templates/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /workflow/templates/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /workflow/templates/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /workflow/templates/:id/form": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/form": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/form-fields": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/form-fields/:field_id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /workflow/templates/:id/form-fields/:field_id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /workflow/templates/:id/route": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/route": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/route-steps": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/templates/:id/route-steps/:step_id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /workflow/templates/:id/route-steps/:step_id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /workflow/requests": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /workflow/requests/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/requests": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /workflow/requests/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /workflow/requests/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /workflow/requests/:id/approve": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/requests/:id/comments": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /workflow/delegates": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "GET /workflow/requests/:id/export/pdf": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /workflow/requests/:id/export/csv": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /workflow/stats": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /messages/send": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /messages/:id/read": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /messages/:id/unread": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /messages/:id/star": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /messages/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /messages/unread-count": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /chat/rooms": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /chat/rooms/:id/messages": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "403:rejected"
+  },
+  "GET /chat/rooms/:room_id/messages/:message_id/readers": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "403:rejected"
+  },
+  "POST /chat/rooms/:id/read": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "403:rejected"
+  },
+  "GET /chat/unread-count": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /settings": {
+    "user": "302",
+    "manager": "302",
+    "admin": "200:ok"
+  },
+  "POST /settings/test-smtp": {
+    "user": "302",
+    "manager": "302",
+    "admin": "200:ok"
+  },
+  "POST /settings/process-email-queue": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "200:ok"
+  },
+  "POST /settings/backup/run": {
+    "user": "302",
+    "manager": "302",
+    "admin": "403:rejected"
+  },
+  "GET /settings/backup/history": {
+    "user": "302",
+    "manager": "302",
+    "admin": "200:ok"
+  },
+  "POST /settings/demo-data": {
+    "user": "302",
+    "manager": "302",
+    "admin": "200:ok"
+  },
+  "POST /settings/portal-links": {
+    "user": "302",
+    "manager": "302",
+    "admin": "422:rejected"
+  },
+  "POST /settings/portal-links/:id": {
+    "user": "302",
+    "manager": "302",
+    "admin": "404:rejected"
+  },
+  "DELETE /settings/portal-links/:id": {
+    "user": "302",
+    "manager": "302",
+    "admin": "404:rejected"
+  },
+  "POST /settings/scim-token": {
+    "user": "302",
+    "manager": "302",
+    "admin": "200:ok"
+  },
+  "POST /settings/scim-token/:id": {
+    "user": "302",
+    "manager": "302",
+    "admin": "404:rejected"
+  },
+  "GET /notifications/unread": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /notifications/:id/read": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /notifications/read-all": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /notifications/settings": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /home/unread-counts": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /pwa/config": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /pwa/subscribe": {
+    "user": "422:rejected",
+    "manager": "422:rejected",
+    "admin": "422:rejected"
+  },
+  "POST /pwa/unsubscribe": {
+    "user": "422:rejected",
+    "manager": "422:rejected",
+    "admin": "422:rejected"
+  },
+  "POST /pwa/test-push": {
+    "user": "422:rejected",
+    "manager": "422:rejected",
+    "admin": "422:rejected"
+  },
+  "GET /webdatabase": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /webdatabase": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /webdatabase/setup-demo-samples": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "200:ok"
+  },
+  "GET /webdatabase/:id/records": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /webdatabase/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/:id/fields": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/fields/set-title": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/fields/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /webdatabase/fields/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/record/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/record/:id/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /webdatabase/record/:id/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/:id/export-csv": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/:id/import-csv": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/fields/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/:id/fields": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/:id/form-layout": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/:id/fields/layout": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/:id/analytics": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/relation-targets/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/related-records/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/relations/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/lookup/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/reverse-relations/:record_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /webdatabase/all-databases": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /webdatabase/:id/views": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /webdatabase/:id/views": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "DELETE /webdatabase/views/:view_id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/teams": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/teams/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/teams/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/boards": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/boards/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/boards/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /task/boards/:id/summary": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/lists": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/lists/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/lists/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /task/lists/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/lists/:id/order": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/cards": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/cards/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/cards/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /task/cards/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/cards/:id/order": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/cards/:id/comments": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/labels": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/board-members": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/cards/:id/checklists": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /task/checklist-items/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/checklists/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /task/checklists/:id/items": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /task/checklist-items/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /daily-report": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /daily-report/template/:id": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /daily-report/template": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /daily-report/targets": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "POST /daily-report/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "DELETE /daily-report/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /daily-report/:id/comment": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "POST /daily-report/:id/like": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /daily-report/count": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "DELETE /daily-report/template/:id": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /daily-report/stats": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /daily-report/analysis-masters": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /daily-report/master/:type": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /daily-report/master/:type/:id": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /daily-report/targets/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /daily-report/export-csv": {
+    "user": "200",
+    "manager": "200",
+    "admin": "200"
+  },
+  "GET /search": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /integrations/settings": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /integrations/regenerate-token": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "POST /integrations/import-ics": {
+    "user": "200:rejected",
+    "manager": "200:rejected",
+    "admin": "200:rejected"
+  },
+  "GET /integrations/data": {
+    "user": "200:ok",
+    "manager": "200:ok",
+    "admin": "200:ok"
+  },
+  "GET /scim/v2/ServiceProviderConfig": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "GET /scim/v2/Users": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "POST /scim/v2/Users": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "GET /scim/v2/Users/:id": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "PUT /scim/v2/Users/:id": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "PATCH /scim/v2/Users/:id": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "DELETE /scim/v2/Users/:id": {
+    "user": "403",
+    "manager": "403",
+    "admin": "403"
+  },
+  "POST /visual-boards/boards": {
+    "user": "400:rejected",
+    "manager": "400:rejected",
+    "admin": "400:rejected"
+  },
+  "DELETE /visual-boards/boards/:id": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /visual-boards/:id/data": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "403:rejected"
+  },
+  "POST /visual-boards/:id/sync": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "POST /visual-boards/:id/auto-layout": {
+    "user": "404:rejected",
+    "manager": "404:rejected",
+    "admin": "404:rejected"
+  },
+  "GET /visual-boards/:id/tasks": {
+    "user": "403:rejected",
+    "manager": "403:rejected",
+    "admin": "403:rejected"
+  }
+}

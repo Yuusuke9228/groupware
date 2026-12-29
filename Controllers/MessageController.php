@@ -576,6 +576,10 @@ class MessageController extends Controller
         // 現在のユーザーIDを取得
         $userId = $this->auth->id();
 
+        if (!\Core\Database::getInstance()->fetch(
+            'SELECT 1 FROM message_recipients WHERE message_id=? AND user_id=? AND is_deleted=0',[$messageId,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $result = $this->model->markAsRead($messageId, $userId);
         if (!$result) {
             return ['error' => 'Failed to mark message as read', 'code' => 500];
@@ -605,6 +609,10 @@ class MessageController extends Controller
         // 現在のユーザーIDを取得
         $userId = $this->auth->id();
 
+        if (!\Core\Database::getInstance()->fetch(
+            'SELECT 1 FROM message_recipients WHERE message_id=? AND user_id=? AND is_deleted=0',[$messageId,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $result = $this->model->markAsUnread($messageId, $userId);
         if (!$result) {
             return ['error' => 'Failed to mark message as unread', 'code' => 500];
@@ -636,6 +644,10 @@ class MessageController extends Controller
         // 現在のユーザーIDを取得
         $userId = $this->auth->id();
 
+        if (!\Core\Database::getInstance()->fetch(
+            'SELECT 1 FROM message_recipients WHERE message_id=? AND user_id=? AND is_deleted=0',[$messageId,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $result = $this->model->toggleStar($messageId, $userId, $starred);
         if (!$result) {
             return ['error' => 'Failed to toggle star', 'code' => 500];
@@ -665,6 +677,10 @@ class MessageController extends Controller
         // 現在のユーザーIDを取得
         $userId = $this->auth->id();
 
+        if (!\Core\Database::getInstance()->fetch(
+            'SELECT 1 FROM message_recipients WHERE message_id=? AND user_id=? AND is_deleted=0',[$messageId,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $result = $this->model->deleteForRecipient($messageId, $userId);
         if (!$result) {
             return ['error' => 'Failed to delete message', 'code' => 500];

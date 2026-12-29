@@ -579,7 +579,7 @@ class DailyReportController extends Controller
         $uploadedFiles = $this->processReportAttachments($_FILES['attachments'] ?? null);
 
         // バリデーション
-        $errors = $this->validateReportData($data, (int)$userId);
+        $errors = $this->validateReportData($data);
         if (!empty($errors)) {
             return [
                 'success' => false,
@@ -658,7 +658,7 @@ class DailyReportController extends Controller
         }
 
         // バリデーション
-        $errors = $this->validateReportData($data, (int)$userId);
+        $errors = $this->validateReportData($data);
         if (!empty($errors)) {
             return [
                 'success' => false,
@@ -879,17 +879,69 @@ class DailyReportController extends Controller
     /**
      * API: テンプレートを保存する
      */
+    private function validateTemplateData(array $data): array
+    {
+        $errors = [];
+        if (!is_string($data['title'] ?? null) || trim($data['title']) === '' || mb_strlen($data['title']) > 255) {
+            $errors['title'] = tr_text('タイトルは1〜255文字で指定してください。','Enter a title of 1–255 characters.');
+        }
+        foreach (['description','content'] as $field) {
+            $v = $data[$field] ?? '';
+            if (!is_string($v) || ($field==='description' ? mb_strlen($v)>255 : strlen($v)>65535)) {
+                $errors[$field] = tr_text('入力内容が不正です。','Invalid text.');
+            }
+        }
+        $sections = $data['sections'] ?? [];
+        if (!$sections && is_string($data['content'] ?? '') && trim($data['content'] ?? '')==='') {
+            $errors['content'] = tr_text('本文または構造化項目を設定してください。','Provide content or at least one section.');
+        }
+        if (!is_array($sections) || count($sections)>100) {
+            $errors['sections'] = tr_text('項目は最大100件です。','Use at most 100 sections.');
+        } else {
+            foreach ($sections as $section) {
+                if (!is_array($section) || !is_string($section['title'] ?? null) || trim($section['title'])==='') {
+                    $errors['sections'] = tr_text('項目名を入力してください。','Enter a section name.');
+                }
+            }
+        }
+        return $errors;
+    }
+
+    private const MASTER_TYPES = ['industry','product','process','project'];
+
+    private function validateMasterPayload(string $type,array $data): array
+    {
+        $errors = [];
+        if (!in_array($type,self::MASTER_TYPES,true)) $errors['type']=tr_text('不明な分類です。','Unknown type.');
+        foreach (['name'=>120,'code'=>50] as $key=>$max) {
+            $v = $data[$key] ?? '';
+            if (!is_string($v) || ($key==='name' && trim($v)==='') || mb_strlen($v)>$max) {
+                $errors[$key]=tr_text('入力内容が不正です。','Invalid text.');
+            }
+        }
+        return $errors;
+    }
+
+    private function validateMonthlyTargetPayload(array $data): array
+    {
+        $errors = [];
+        if (!is_string($data['target_month'] ?? null) || !preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D',$data['target_month'])) {
+            $errors['target_month']=tr_text('対象月を指定してください。','Specify a valid month.');
+        }
+        foreach (['target_hours'=>8,'target_amount'=>13,'target_quantity'=>13] as $key=>$digits) {
+            $v=$data[$key] ?? '';
+            if ($v!=='' && (!is_numeric($v) || $v<0 || $v>=10**$digits)) {
+                $errors[$key]=tr_text('範囲内の数値を指定してください。','Enter a number within range.');
+            }
+        }
+        return $errors;
+    }
+
     public function apiSaveTemplate($params, $data)
     {
         $userId = $this->auth->id();
         $data = $this->resolveApiPayload($data);
         $id = $params['id'] ?? null;
-
-        // デバッグ情報
-        // return [
-        //     'params' => print_r($params, true),
-        //     'data' => print_r($data, true)
-        // ];
 
         $validation = $this->validateTemplateData($data);
         if (!empty($validation)) {
@@ -905,17 +957,17 @@ class DailyReportController extends Controller
         $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
 
         $templateData = [
-            'title' => trim((string)$data['title']),
+            'title' => $data['title'],
             'content' => $this->sanitizeRichText((string)($data['content'] ?? '')),
             'content_format' => ($data['content_format'] ?? 'text') === 'html' ? 'html' : 'text',
             'user_id' => $userId,
             'is_public' => isset($data['is_public']) && $data['is_public'] ? 1 : 0,
-            'description' => isset($data['description']) ? trim((string)$data['description']) : null,
+            'description' => $data['description'] ?? null,
             'sections' => $sections
         ];
 
         // isEdit情報があればそれを使用
-        $isEdit = isset($data['isEdit']) ? (bool)$data['isEdit'] : ($id !== null);
+        $isEdit = $id !== null;
 
 
         $organizationIds = $this->normalizeOrganizationIds($data['organization_ids'] ?? []);
@@ -1112,6 +1164,9 @@ class DailyReportController extends Controller
         if ($id <= 0) {
             return ['success' => false, 'error' => 'IDが不正です', 'code' => 400];
         }
+        if (!in_array($type,self::MASTER_TYPES,true)) {
+            return ['error'=>tr_text('不明な分類です。','Unknown type.'),'code'=>400];
+        }
         $result = $this->reportModel->deleteMasterItem($type, $id);
         if (!$result) {
             return ['success' => false, 'error' => 'マスタの削除に失敗しました', 'code' => 500];
@@ -1159,6 +1214,9 @@ class DailyReportController extends Controller
         if ($targetId <= 0) {
             return ['success' => false, 'error' => 'IDが不正です', 'code' => 400];
         }
+        if (!\Core\Database::getInstance()->fetch('SELECT 1 FROM daily_report_monthly_targets WHERE id=? AND user_id=?',[$targetId,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $ok = $this->reportModel->deleteMonthlyTarget($userId, $targetId);
         if (!$ok) {
             return ['success' => false, 'error' => '月次目標の削除に失敗しました', 'code' => 500];
@@ -1190,7 +1248,7 @@ class DailyReportController extends Controller
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         echo "\xEF\xBB\xBF";
         $fp = fopen('php://output', 'w');
-        fputcsv($fp, ['日報ID', '日付', '作成者', 'タイトル', '状態', '計画金額', '実績金額', '計画時間', '実績時間', '数量']);
+        fputcsv($fp, ['日報ID', '日付', '作成者', 'タイトル', '状態', '計画金額', '実績金額', '計画時間', '実績時間', '数量'], ',', '"', '');
         foreach ($rows as $row) {
             fputcsv($fp, [
                 $row['id'],
@@ -1203,7 +1261,7 @@ class DailyReportController extends Controller
                 $row['planned_hours_total'],
                 $row['actual_hours_total'],
                 $row['quantity_total']
-            ]);
+            ], ',', '"', '');
         }
         fclose($fp);
         exit;

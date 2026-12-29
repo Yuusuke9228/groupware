@@ -28,8 +28,9 @@ routes.push('/webdatabase/studio');
                 await page.waitForTimeout(180);
                 const body=await page.innerText('body');
                 if(path==='/notifications' && !(await page.locator('.gw-footer').count())) errors.push([path,'truncated HTML']);
-                if(!body.trim()||/Fatal error:|Uncaught PDO|Warning: |Parse error:/.test(body)||page.url().includes('/login')) errors.push([path,'invalid body']);
-            } catch(e){errors.push([path,e.message.slice(0,100)]);}
+                if (page.url().includes('/login')) throw new Error('redirected to login');
+                if(!body.trim()||/Fatal error:|Uncaught PDO|Warning: |Parse error:/.test(body)) errors.push([path,'invalid body',body.length]);
+            } catch(e){errors.push([path,e.message.slice(0,100)]); if(page.url().includes('/login'))break;}
         }
         console.log(base,routes.length,'routes',JSON.stringify(errors));
         if(errors.length)process.exitCode=1;

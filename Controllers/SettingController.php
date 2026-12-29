@@ -715,6 +715,9 @@ class SettingController extends Controller
             return ['error' => tr_text('トークンIDが不正です', 'Invalid token ID.'), 'code' => 422];
         }
 
+        if (!$this->db->fetch('SELECT 1 FROM scim_tokens WHERE id=?',[$id])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $ok = $this->scimTokenModel->toggleActive($id, $active);
         return [
             'success' => (bool)$ok,

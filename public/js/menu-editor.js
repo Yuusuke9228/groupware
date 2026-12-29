@@ -5,6 +5,9 @@
     const shown = row => row.querySelector('[name="shown[]"]');
     const pinned = row => row.querySelector('[name="pinned[]"]')?.checked;
     function update() {
+        const pins = form.querySelectorAll('#insight-options input');
+        const full = [...pins].filter(input => input.checked).length >= 3;
+        pins.forEach(input => { input.disabled = full && !input.checked; });
         const rows = Array.from(list.children);
         for (const row of rows) {
             if (pinned(row)) shown(row).checked = true;

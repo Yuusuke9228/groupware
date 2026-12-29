@@ -921,6 +921,10 @@ $router->get('/settings/notification', function () {
 }, true);
 
 // ポータルリンク設定
+$router->post('/preferences/dashboard', function () {
+    (new Controllers\MenuController())->dashboard();
+}, true);
+
 foreach (['/preferences/menu' => false, '/settings/menu' => true] as $menuRoute => $companyMenu) {
     $editMenu = function () use ($companyMenu) {
         (new Controllers\MenuController())->edit($companyMenu);

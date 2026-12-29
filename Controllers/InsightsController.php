@@ -36,6 +36,12 @@ final class InsightsController extends Controller
                 if (!$db->query('DELETE FROM teamspace_insights WHERE id=? AND owner_id=? AND revision=?',$guard)->rowCount()) throw new \InvalidArgumentException();
                 $this->redirect($url);
             }
+            if (!$post && isset($_GET['summary'])) {
+                if (!$current || !$catalog) $this->json(['error'=>'not found'],404);
+                $raw = json_decode($current['definition'],true);
+                $filter = Insights::definition(array_intersect_key($raw,array_flip(['source','metric','group','q'])),$catalog,false,false);
+                $this->json(Insights::run($db,$filter,$catalog,1,true));
+            }
             $raw = (!$post && $current && !isset($_GET['source'])) ? json_decode($current['definition'],true) : $input;
             $def = Insights::definition($raw,$catalog,$automate,$external);
             if ($post) {

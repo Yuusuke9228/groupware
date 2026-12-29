@@ -35,7 +35,7 @@ const sql = q => {
             await open(a,path);
             if(path.includes('/menu'))assert(await a.locator('#menu-order li').count()>8);
             if(path.endsWith('insights'))assert(await a.locator('#insight-filter').isVisible());
-            if(path==='/')assert((await a.innerText('.gw-footer')).includes('1.7.0'));
+            if(path==='/')assert((await a.innerText('.gw-footer')).includes('1.8.0'));
         }
         if(local){
             await open(a,'/settings/menu?scope=org_1');
@@ -84,6 +84,17 @@ const sql = q => {
                 await p.fill('#save-insight [name=name]','Edited '+uid);
                 await p.click('#save-insight button');
                 await p.waitForSelector('#insights aside a:text("Edited '+uid+'")');
+                if(uid===1){
+                    const savedURL=p.url();
+                    assert.equal((await u.request.get(savedURL+'&summary=1')).status(),404);
+                    await open(p,'/preferences/menu');
+                    await p.check('#insight-options input[value="'+vid+'"]');
+                    await p.click('button[value=save]');
+                    await p.waitForSelector('.alert-success');
+                    await open(p,'/');
+                    await p.locator('[data-widget="insight-'+vid+'"] output').filter({hasText:'20000'}).waitFor();
+                    await open(p,'/webdatabase/insights?id='+vid);
+                }
                 assert.equal(sql('SELECT revision FROM teamspace_insights WHERE id='+vid),'2');
                 execFileSync('php',['-d','pdo_mysql.default_socket=/tmp/gw-evolve-db/menu.sock','-r',
                     'require "tests/bootstrap.php";exit(Services\\InsightWorker::process(Core\\Database::getInstance()));'],{cwd:'/tmp/ts-menu-check'});

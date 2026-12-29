@@ -1,0 +1,16 @@
+#canvas-tools:not([hidden]) {
+    position:sticky;top:8px;z-index:1020;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:#142e46;color:white;padding:10px 14px;border-radius:10px;margin-bottom:12px;
+}
+#canvas-tools span {margin-right:auto;font-size:13px}
+.gw-portal.free-layout {display:block;position:relative}
+.free-layout > .gw-portal-main,.free-layout > .gw-portal-sidebar {display:contents}
+.gw-portal.free-layout .gw-widget {position:absolute;margin:0;overflow:auto;min-width:0;box-sizing:border-box}
+.free-layout.editing {background:radial-gradient(#b5c8d7 1px,transparent 1px) 0 0/16px 16px}
+.free-layout.editing .gw-widget {outline:1px dashed #46799d}
+.free-layout.editing .gw-widget:focus-within {outline:2px solid #1266ae}
+.box-handles {display:none}
+.editing .box-handles {display:flex;position:sticky;top:0;left:0;z-index:4;background:#e0eef9;justify-content:space-between}
+.box-handles button {border:0;padding:6px 12px;background:transparent;color:#123d60;touch-action:none;user-select:none;cursor:move;font-size:13px}
+.box-handles .resize-box {cursor:nwse-resize;background:#bfddf5}
+@media(max-width:760px){#canvas-edit{display:none}}

@@ -11,6 +11,9 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <!-- 日付表示 -->
         <div class="gw-portal-date">
             <?= get_locale() === 'en' ? date('D, M j, Y', strtotime($today)) : date('Y年n月j日', strtotime($today)) . ' (' . $todayDow . ')' ?>
+            <?php if (!$navLayout['locked']): ?>
+            <button type="button" id="canvas-edit" class="btn btn-outline-primary btn-sm ms-auto"><?= tr_text('配置を編集','Edit layout') ?></button>
+            <?php endif; ?>
             <a class="float-end small" href="<?= BASE_PATH ?>/preferences/menu"><?= tr_text('表示設定', 'Customize') ?></a>
         </div>
 
@@ -278,6 +281,21 @@ $todayDow = $dayNames[date('w', strtotime($today))];
 
     <!-- ========== サイドバー ========== -->
     <div class="gw-portal-sidebar">
+        <?php if (!$navLayout['locked'] && isset($navItems['webdatabase'])):
+            [, $personalHome] = \Core\Navigation::load((int)$currentUser['id']);
+            if (!empty($personalHome['insights'])):
+                foreach (\Core\Dashboard::selected($personalHome,\Core\Dashboard::views((int)$currentUser['id'])) as $viewId=>$label): ?>
+                <div class="gw-widget" data-widget="insight-<?= (int)$viewId ?>">
+                    <div class="gw-widget-header"><a class="gw-widget-title text-break" href="<?= BASE_PATH ?>/webdatabase/insights?id=<?= (int)$viewId ?>"><?= htmlspecialchars($label) ?></a></div>
+                    <div class="gw-widget-body p-3" aria-live="polite">
+                        <small><?= tr_text('合計','Total') ?></small>
+                        <output class="d-block fs-3">...</output>
+                        <span class="text-muted"></span>
+                    </div>
+                </div>
+                <?php endforeach;
+            endif;
+        endif; ?>
 
         <?php if (isset($homeParts['inbox'])): ?>
         <!-- 未読メッセージ -->
@@ -360,7 +378,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
         <!-- 期限切れタスク -->
         <?php if (isset($navItems['task']) && !empty($overdueTasks)): ?>
-        <div data-widget="tasks" class="gw-widget" style="border-color:var(--danger);">
+        <div data-widget="overdue" class="gw-widget" style="border-color:var(--danger);">
             <div class="gw-widget-header" style="background:#fce8e6;">
                 <div class="gw-widget-title" style="color:var(--danger);">
                     <span class="icon"><i class="fas fa-exclamation-triangle"></i></span>
@@ -463,4 +481,29 @@ $todayDow = $dayNames[date('w', strtotime($today))];
     });
 })();
 </script>
+<?php endif; ?>
+
+<?php if (!$navLayout['locked']):
+    [, $canvasPrefs] = \Core\Navigation::load((int)$currentUser['id']);
+    $canvasSettings = [
+        'boxes'=>$canvasPrefs['canvas'] ?? [],
+        'version'=>\Core\Dashboard::version($canvasPrefs),
+        'token'=>$this->generateCsrfToken(),
+        'url'=>BASE_PATH.'/preferences/dashboard',
+        'records'=>tr_text('該当件数','Records'),
+        'unavailable'=>tr_text('集計を取得できません。','Summary unavailable.'),
+        'move'=>tr_text('移動','Move'),'size'=>tr_text('サイズ変更','Resize'),
+        'error'=>tr_text('保存できませんでした。再読み込みして確認してください。','Not saved. Reload and check your changes.'),
+    ];
+?>
+<link rel="stylesheet" href="<?= BASE_PATH ?>/css/dashboard.css?v=180">
+<div id="canvas-tools" hidden>
+    <span role="status"><?= tr_text('ドラッグまたは矢印キーで移動・サイズ変更','Drag or use arrow keys to move and resize') ?></span>
+    <button class="btn btn-sm btn-light" id="canvas-undo"><?= tr_text('元に戻す','Undo') ?></button>
+    <button class="btn btn-sm btn-light" id="canvas-reset"><?= tr_text('標準に戻す','Reset') ?></button>
+    <button class="btn btn-sm btn-light" id="canvas-cancel"><?= tr_text('取消','Cancel') ?></button>
+    <button class="btn btn-sm btn-primary" id="canvas-save"><?= tr_text('保存','Save') ?></button>
+</div>
+<script type="application/json" id="canvas-settings"><?= json_encode($canvasSettings,JSON_HEX_TAG) ?></script>
+<script src="<?= BASE_PATH ?>/js/dashboard.js?v=1801"></script>
 <?php endif; ?>

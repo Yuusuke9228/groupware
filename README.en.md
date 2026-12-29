@@ -1,6 +1,8 @@
 # TeamSpace
 
-[日本語](README.md) · **English** · [Live demo](https://groupware.yuus-program.com/login?lang=en) · [Release v1.7.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.7.0) · [Self-hosting](#self-hosting)
+[日本語](README.md) · **English** · [Live demo](https://groupware.yuus-program.com/login?lang=en) · [Release v1.8.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.8.0) · [Self-hosting](#self-hosting)
+
+**v1.8.0** lets you drag and resize dashboard cards and pin up to three private WEBDB summaries. [Upgrade notes and test coverage (Japanese)](docs/releases/v1.8.0.md)
 
 **v1.7.0** adds department and job-title menus, configurable dashboard grids, cross-database search, private analytics views and conditional alerts. [Upgrade and configuration](docs/releases/v1.7.0.md)
 

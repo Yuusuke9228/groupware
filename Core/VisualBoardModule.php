@@ -392,6 +392,7 @@ class VisualBoardModule extends Controller
         if ($boardId <= 0) {
             return ['error' => tr_text('ボードIDが不正です', 'Invalid board ID.'), 'code' => 400];
         }
+        if (!$this->visualBoardModel->getBoard($boardId)) return ['error'=>'Not found','code'=>404];
         if (!$this->auth->isAdmin() && !$this->visualBoardModel->isUserBoardAdmin($boardId, $userId)) {
             return ['error' => tr_text('権限がありません', 'Permission denied.'), 'code' => 403];
         }
@@ -441,6 +442,7 @@ class VisualBoardModule extends Controller
         if ($boardId <= 0) {
             return ['error' => tr_text('ボードIDが不正です', 'Invalid board ID.'), 'code' => 400];
         }
+        if (!$this->visualBoardModel->getBoard($boardId)) return ['error'=>'Not found','code'=>404];
         if (!$this->auth->isAdmin() && !$this->visualBoardModel->canUserEditBoard($boardId, $userId)) {
             return ['error' => tr_text('編集権限がありません', 'No edit permission.'), 'code' => 403];
         }
@@ -475,6 +477,7 @@ class VisualBoardModule extends Controller
         if ($boardId <= 0) {
             return ['error' => tr_text('ボードIDが不正です', 'Invalid board ID.'), 'code' => 400];
         }
+        if (!$this->visualBoardModel->getBoard($boardId)) return ['error'=>'Not found','code'=>404];
         if (!$this->auth->isAdmin() && !$this->visualBoardModel->canUserEditBoard($boardId, $userId)) {
             return ['error' => tr_text('編集権限がありません', 'No edit permission.'), 'code' => 403];
         }

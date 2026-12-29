@@ -157,6 +157,9 @@ class NotificationController extends Controller
         // 現在のユーザーID
         $userId = $this->auth->id();
 
+        if (!\Core\Database::getInstance()->fetch('SELECT 1 FROM notifications WHERE id=? AND user_id=?',[$id,$userId])) {
+            return ['error'=>'Not found','code'=>404];
+        }
         $result = $this->model->markAsRead($id, $userId);
         if (!$result) {
             return ['error' => 'Failed to mark notification as read', 'code' => 500];

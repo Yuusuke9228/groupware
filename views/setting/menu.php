@@ -36,6 +36,14 @@
                 <label class="me-3 mb-1"><input type="checkbox" name="widgets[]" value="<?= $part ?>" <?= in_array($part,$layout['enabled'],true) ? 'checked' : '' ?> <?= $editable ? '' : 'disabled' ?>> <?= htmlspecialchars($caption) ?></label>
             <?php endforeach; ?>
         </fieldset>
+        <?php if ($insightOptions): ?>
+        <fieldset class="card p-3 mb-3" <?= $editable?'':'disabled' ?> id="insight-options">
+            <legend class="fs-6"><?= tr_text('ホームに表示するWEBDB集計（最大3件）','Web database summaries on home (up to 3)') ?></legend>
+            <?php foreach ($insightOptions as $viewId=>$viewName): ?>
+            <label><input type="checkbox" name="insights[]" value="<?= (int)$viewId ?>" <?= isset($selectedViews[$viewId])?'checked':'' ?>> <?= htmlspecialchars($viewName) ?></label>
+            <?php endforeach; ?>
+        </fieldset>
+        <?php endif; ?>
         <details class="card p-3 mb-3">
             <summary><?= tr_text('ダッシュボード配置・サイズ','Dashboard layout and size') ?></summary>
             <p><?= tr_text('幅は12分割。全て0で従来配置。高さ0は自動。スマホは縦一列。','12-column grid. All widths zero restores classic layout. Zero height is automatic. Mobile stacks vertically.') ?></p>

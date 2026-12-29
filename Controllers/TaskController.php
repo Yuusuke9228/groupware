@@ -765,6 +765,7 @@ class TaskController extends Controller
             return ['error' => '権限がありません', 'code' => 403];
         }
 
+        if (!$this->teamModel->getById($teamId)) return ['error'=>'Not found','code'=>404];
         $result = $this->teamModel->delete($teamId);
 
         if ($result) {
