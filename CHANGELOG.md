@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.0
+
+- [組織別ポータル、検索・集計、条件通知、権限とPDFの改善](docs/releases/v1.7.0.md)
+
 ## v1.6.0
 
 - [署名付きPDF、予約背景、帳票式拡張、クエリ最適化](docs/releases/v1.6.0.md)

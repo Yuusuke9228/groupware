@@ -11,6 +11,18 @@
         <?= tr_text('標準配置は個人設定がない場合に適用します。利用自体を禁止するには','Defaults apply when no personal layout exists. To restrict access, use') ?>
         <a href="<?= BASE_PATH ?>/settings/security#moduleFeatureSettingsForm"><?= tr_text('機能・権限制御','Feature and permission controls') ?></a>
     <?php endif; ?></p>
+    <?php if ($company): ?>
+    <form class="no-ajax input-group mb-3" method="get">
+        <label class="input-group-text" for="scope"><?= tr_text('適用先','Audience') ?></label>
+        <select class="form-select" name="scope" id="scope">
+        <?php foreach ($scopes as $value=>$name): ?>
+            <option value="<?= $value ?>" <?= $scope===$value?'selected':'' ?>><?= htmlspecialchars($name) ?></option>
+        <?php endforeach; ?>
+        </select>
+        <button class="btn btn-outline-primary"><?= tr_text('読み込む','Load') ?></button>
+    </form>
+    <p><?= tr_text('全社 → ロール → 役職 → 主所属 → 個人の順。上位の固定は継承し、強制適用で後続を停止します。','Company → role → position → primary department → individual. Pins carry over. Enforcement stops inheritance.') ?></p>
+    <?php endif; ?>
     <form class="no-ajax" method="post" action="<?= htmlspecialchars($menuAction) ?>" id="menu-editor">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
         <?php if ($company): ?>
@@ -24,6 +36,28 @@
                 <label class="me-3 mb-1"><input type="checkbox" name="widgets[]" value="<?= $part ?>" <?= in_array($part,$layout['enabled'],true) ? 'checked' : '' ?> <?= $editable ? '' : 'disabled' ?>> <?= htmlspecialchars($caption) ?></label>
             <?php endforeach; ?>
         </fieldset>
+        <details class="card p-3 mb-3">
+            <summary><?= tr_text('ダッシュボード配置・サイズ','Dashboard layout and size') ?></summary>
+            <p><?= tr_text('幅は12分割。全て0で従来配置。高さ0は自動。スマホは縦一列。','12-column grid. All widths zero restores classic layout. Zero height is automatic. Mobile stacks vertically.') ?></p>
+            <fieldset <?= $editable?'':'disabled' ?>>
+            <?php foreach ($layout['widgets'] as $part=>$caption):
+                [$width,$rank,$height] = $layout['grid'][$part] ?? [0,1,0]; ?>
+                <div class="d-flex gap-2 flex-wrap mb-2"><strong class="me-auto"><?= htmlspecialchars($caption) ?></strong>
+                <?php foreach (['width'=>[tr_text('幅','Width'),0,12], 'rank'=>[tr_text('順番','Order'),1,12], 'height'=>[tr_text('高さ','Height'),0,900]] as $attr=>[$hint,$min,$max]): ?>
+                    <label><?= $hint ?> <input style="width:4.5em" type="number" min="<?= $min ?>" max="<?= $max ?>" name="<?= $attr ?>[<?= $part ?>]" value="<?= (int)$$attr ?>"></label>
+                <?php endforeach; ?></div>
+            <?php endforeach; ?>
+            </fieldset>
+        </details>
+        <?php if ($apps): ?>
+        <details class="card p-3 mb-3">
+            <summary><?= tr_text('アプリの階層メニュー','App folders') ?></summary>
+            <p><?= tr_text('例：営業/見積。最大3階層・100件。空欄で非表示。','Example: Sales/Quotes. Up to 3 levels and 100 apps. Leave blank to hide.') ?></p>
+            <?php foreach ($apps as $appId=>$appName): ?>
+            <label class="d-block mb-2"><?= htmlspecialchars($appName) ?><input class="form-control" maxlength="60" name="folders[<?= $appId ?>]" value="<?= htmlspecialchars($layout['folders'][$appId] ?? '') ?>" <?= $editable?'':'disabled' ?>></label>
+            <?php endforeach; ?>
+        </details>
+        <?php endif; ?>
         <div class="card mb-3">
             <div class="card-body">
                 <strong><?= tr_text('スマホ下部のプレビュー','Mobile shortcut preview') ?></strong>

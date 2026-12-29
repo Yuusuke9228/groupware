@@ -24,14 +24,14 @@ $pageMap = [
     '/file-share' => 'file-share', '/drive' => 'file-share', '/files' => 'files', '/help' => 'help'
 ];
 
-foreach ($pageMap as $path => $page) {
-    if ($path === '/' || $path === '') {
+foreach ($pageMap as $navRoute => $navPage) {
+    if ($navRoute === '/' || $navRoute === '') {
         if ($requestUri === '/' || $requestUri === '') {
-            $currentPage = $page;
+            $currentPage = $navPage;
             break;
         }
-    } elseif ($requestUri === $path || strpos($requestUri, $path . '/') === 0) {
-        $currentPage = $page;
+    } elseif ($requestUri === $navRoute || strpos($requestUri, $navRoute . '/') === 0) {
+        $currentPage = $navPage;
         break;
     }
 }
@@ -50,14 +50,14 @@ $unreadChatCount = 0;
 $settingModel = new \Models\Setting();
 $appName = $settingModel->getAppName();
 $companyName = $settingModel->getCompanyName();
-$appVersion = (string)$settingModel->get('app_version', 'v1.6.0');
+$appVersion = (string)$settingModel->get('app_version', 'v1.7.0');
 $configPath = __DIR__ . '/../../config/config.php';
 if ($appVersion === '' && file_exists($configPath)) {
     $cfg = require $configPath;
     $appVersion = (string)($cfg['app']['version'] ?? '');
 }
 if ($appVersion === '') {
-    $appVersion = 'v1.6.0';
+    $appVersion = 'v1.7.0';
 }
 $pwaEnabled = filter_var((string)$settingModel->get('pwa_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
 $pwaThemeColor = (string)$settingModel->get('pwa_theme_color', '#2b7de9');
@@ -68,7 +68,8 @@ $navItems = [];
 $navVisible = [];
 if ($currentUser) {
     $navItems = \Core\Navigation::available($featureGate, $currentUser);
-    $navVisible = \Core\Navigation::resolve(array_keys($navItems), ...\Core\Navigation::load((int)$currentUser['id']))['visible'];
+    $navLayout = \Core\Navigation::resolve(array_keys($navItems), ...\Core\Navigation::load((int)$currentUser['id']));
+    $navVisible = $navLayout['visible'];
     $messageModel = new \Models\Message();
     $unreadMessageCount = isset($navItems['messages']) ? $messageModel->getUnreadCount($currentUser['id']) : 0;
     $notificationModel = new \Models\Notification();
@@ -351,6 +352,7 @@ if ($currentUser) {
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/users/view/<?php echo $currentUser['id']; ?>"><i class="fas fa-user me-2"></i><?php echo htmlspecialchars(t('header.profile')); ?></a></li>
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/users/change-password/<?php echo $currentUser['id']; ?>"><i class="fas fa-key me-2"></i><?php echo htmlspecialchars(t('header.change_password')); ?></a></li>
+                    <?php if (!empty($navLayout['folders']) && isset($navItems['webdatabase'])) require __DIR__.'/app_folders.php'; ?>
                     <li><a class="dropdown-item" href="<?= BASE_PATH ?>/preferences/menu"><i class="fas fa-list me-2"></i><?= tr_text('マイメニュー', 'My menu') ?></a></li>
                     <li><a class="dropdown-item" href="<?php echo BASE_PATH; ?>/notifications/settings"><i class="fas fa-cog me-2"></i><?php echo htmlspecialchars(t('header.notification_settings')); ?></a></li>
                     <?php if ($this->auth->isAdmin()): ?>

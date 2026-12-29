@@ -1,6 +1,8 @@
 # TeamSpace
 
-[日本語](README.md) · **English** · [Live demo](https://groupware.yuus-program.com/login?lang=en) · [Release v1.6.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.6.0) · [Self-hosting](#self-hosting)
+[日本語](README.md) · **English** · [Live demo](https://groupware.yuus-program.com/login?lang=en) · [Release v1.7.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.7.0) · [Self-hosting](#self-hosting)
+
+**v1.7.0** adds department and job-title menus, configurable dashboard grids, cross-database search, private analytics views and conditional alerts. [Upgrade and configuration](docs/releases/v1.7.0.md)
 
 TeamSpace is a self-hosted PHP groupware suite with a **relational app builder and a PDF report designer**. Run a shared calendar, route approvals and track work on a Kanban board. When a spreadsheet no longer fits the job, build a form and a printable report from related records.
 

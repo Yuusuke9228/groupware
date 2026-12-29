@@ -2,7 +2,8 @@
 <div class="container-fluid mt-4">
     <div class="row mb-3">
         <div class="col-md-8">
-            <h1>WEBデータベース</h1>
+            <h1><?= tr_text('WEBデータベース','Web database') ?></h1>
+            <a class="btn btn-primary" href="<?= BASE_PATH ?>/webdatabase/insights"><?= tr_text('横断検索・集計・自動化','Search, analytics and automation') ?></a>
             <a class="btn btn-outline-primary" href="<?= BASE_PATH ?>/webdatabase/studio"><i class="fas fa-project-diagram"></i> <?= tr_text("アプリスタジオ","App Studio") ?></a>
         </div>
         <div class="col-md-4 text-end">

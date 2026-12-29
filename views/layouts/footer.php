@@ -141,6 +141,9 @@
     <?php endforeach; ?>
 <?php endif; ?>
 
+<?php if (!in_array($requestUri, ["/webdatabase/insights","/preferences/menu","/settings/menu"], true) && is_file(__DIR__ . "/../../public/js/locale-ui-fixes.js")): ?>
+<script src="<?= BASE_PATH ?>/js/locale-ui-fixes.js?v=20260422b"></script>
+<?php endif; ?>
 </body>
 
 </html>

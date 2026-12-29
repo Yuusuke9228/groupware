@@ -1117,6 +1117,12 @@ $router->get('/webdatabase/fields/:id', function ($params) {
     $controller->fields($params);
 }, true);
 
+foreach (['GET','POST'] as $method) {
+    $router->add($method,'/webdatabase/insights',function () {
+        (new Controllers\InsightsController())->index();
+    },true);
+}
+
 $router->get('/webdatabase/records/:id', function ($params) {
     $controller = new Controllers\WebDatabaseController();
     $controller->records($params);

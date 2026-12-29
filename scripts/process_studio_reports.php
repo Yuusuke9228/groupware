@@ -57,4 +57,10 @@ foreach($jobs as $job){
         fwrite(STDERR,"Report $id failed: ".get_class($e)."\n");
     }
 }
+try {
+    $errors += Services\InsightWorker::process($db);
+} catch (Throwable $e) {
+    fwrite(STDERR, "Insight worker failed: ".get_class($e)."\n");
+    $errors++;
+}
 exit($errors?1:0);

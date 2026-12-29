@@ -16,7 +16,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
 
         <?php if (isset($homeParts['today'])): ?>
         <!-- 今日の予定 ウィジェット -->
-        <div class="gw-widget">
+        <div data-widget="today" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="far fa-calendar-check"></i></span>
@@ -74,7 +74,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
         <?php if (isset($homeParts['week'])): ?>
         <!-- 週間スケジュール ウィジェット -->
-        <div class="gw-widget">
+        <div data-widget="week" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="far fa-calendar-alt"></i></span>
@@ -196,7 +196,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
         <!-- タスク概要 ウィジェット -->
         <?php if (isset($navItems['task']) && isset($taskSummary) && !empty($taskSummary)): ?>
-        <div class="gw-widget">
+        <div data-widget="tasks" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="fas fa-tasks"></i></span>
@@ -281,7 +281,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
 
         <?php if (isset($homeParts['inbox'])): ?>
         <!-- 未読メッセージ -->
-        <div class="gw-widget">
+        <div data-widget="inbox" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="far fa-envelope"></i></span>
@@ -321,7 +321,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
         <?php if (isset($homeParts['alerts'])): ?>
         <!-- 通知 -->
-        <div class="gw-widget">
+        <div data-widget="alerts" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="far fa-bell"></i></span>
@@ -360,7 +360,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
         <!-- 期限切れタスク -->
         <?php if (isset($navItems['task']) && !empty($overdueTasks)): ?>
-        <div class="gw-widget" style="border-color:var(--danger);">
+        <div data-widget="tasks" class="gw-widget" style="border-color:var(--danger);">
             <div class="gw-widget-header" style="background:#fce8e6;">
                 <div class="gw-widget-title" style="color:var(--danger);">
                     <span class="icon"><i class="fas fa-exclamation-triangle"></i></span>
@@ -391,7 +391,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
 
         <?php if (!empty($portalLinks)): ?>
-        <div class="gw-widget">
+        <div data-widget="portal" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="fas fa-door-open"></i></span>
@@ -413,7 +413,7 @@ $todayDow = $dayNames[date('w', strtotime($today))];
 
         <?php if (isset($homeParts['quick']) && array_filter(['schedule','messages','workflow','daily_report'], static function ($key) use ($featureGate, $currentUser) { return $featureGate->canCreate($key, $currentUser); })): ?>
         <!-- クイックリンク -->
-        <div class="gw-widget">
+        <div data-widget="quick" class="gw-widget">
             <div class="gw-widget-header">
                 <div class="gw-widget-title">
                     <span class="icon"><i class="fas fa-link"></i></span>
@@ -441,3 +441,26 @@ $todayDow = $dayNames[date('w', strtotime($today))];
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (!empty($navLayout['grid'])): ?>
+<style>
+.gw-portal.custom-grid {grid-template-columns:repeat(12,minmax(0,1fr));align-items:start}
+.custom-grid > .gw-portal-main,.custom-grid > .gw-portal-sidebar {display:contents}
+.custom-grid .gw-portal-date {grid-column:span 12}
+.custom-grid .gw-widget {grid-column:span var(--cols);order:var(--rank);height:var(--size);overflow:auto}
+@media(max-width:760px){.custom-grid .gw-widget{grid-column:span 12;height:auto}}
+</style>
+<script>
+(() => {
+    const grid = <?= json_encode($navLayout['grid'],JSON_HEX_TAG) ?>;
+    const portal = document.querySelector('.gw-portal');
+    portal.classList.add('custom-grid');
+    portal.querySelectorAll('[data-widget]').forEach(el => {
+        const [cols, rank, height] = grid[el.dataset.widget] || [6,12,0];
+        el.style.setProperty('--cols',cols);
+        el.style.setProperty('--rank',rank);
+        el.style.setProperty('--size',height ? Math.max(160,height)+'px' : 'auto');
+    });
+})();
+</script>
+<?php endif; ?>

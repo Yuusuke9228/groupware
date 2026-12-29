@@ -88,6 +88,8 @@ final class StudioPdf
     public function pdf(?int $only=null,array $background=[],string $signature=''): string
     {
         require_once __DIR__.'/../vendor/autoload.php';
+        // Release cyclic renderer objects before decompressing the next Japanese font.
+        gc_collect_cycles();
         if($this->canvas)return $this->canvas->pdf($only,$background,$signature);
         $r=$this->report;
         $wide=($r['paper']??'')==='landscape';

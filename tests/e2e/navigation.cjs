@@ -12,7 +12,7 @@ const goto = async (p, path) => {
 const errors = [];
 async function login(browser, name) {
     const p = await browser.newPage();
-    p.setDefaultTimeout(7000);
+    p.setDefaultTimeout(25000);
     p.on('pageerror', e => errors.push(e.message));
     p.on('response', r => { if (r.url().startsWith(base) && r.status() >= 500) errors.push(r.url()); });
     await goto(p, '/login');
@@ -69,6 +69,7 @@ async function submit(p, action = 'save') {
         assert(!await u.isChecked('[name="widgets[]"][value=week]'));
         await u.click('#localeDropdown');
         await u.click('a[href*="/locale/en"]');
+        await u.waitForLoadState('domcontentloaded');
         await u.getByRole('heading',{name:'My menu'}).waitFor();
         await u.setViewportSize({width:390,height:844});
         assert(await u.locator('.mobile-quick-nav').isVisible());

@@ -42,19 +42,9 @@ final class Navigation
         return $items;
     }
 
-    public static function load(int $userId)
+    public static function load(int $userId, ?string $scope = null)
     {
-        $personal = 'navigation_user_' . $userId;
-        $rows = Database::getInstance()->fetchAll(
-            'SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?)',
-            ['navigation_defaults', $personal]
-        );
-        $layouts = [];
-        foreach ($rows as $row) {
-            $value = json_decode($row['setting_value'], true);
-            if (is_array($value)) $layouts[$row['setting_key']] = $value;
-        }
-        return [$layouts['navigation_defaults'] ?? [], $layouts[$personal] ?? []];
+        return PortalPolicy::read($userId, $scope);
     }
 
     private static function keys($input, array $allowed)
@@ -98,7 +88,9 @@ final class Navigation
             if (!in_array($module, $allowed, true)) unset($widgets[$part]);
         }
         $enabled = array_diff(array_keys($widgets), self::keys($personal['off'] ?? $defaults['off'] ?? [], array_keys($widgets)));
-        return compact('order', 'visible', 'pinned', 'locked', 'widgets', 'enabled');
+        $grid = $personal['grid'] ?? $defaults['grid'] ?? [];
+        $folders = $personal['folders'] ?? $defaults['folders'] ?? [];
+        return compact('grid','folders','order', 'visible', 'pinned', 'locked', 'widgets', 'enabled');
     }
 
     public static function parse(array $input, array $state, bool $admin)
@@ -114,8 +106,15 @@ final class Navigation
         $hidden = array_values(array_diff($order, $shown, $pinned));
         $parts = array_keys($state['widgets']);
         $off = array_values(array_diff($parts, self::keys($input['widgets'] ?? [], $parts)));
-        if (!$admin) return ['off' => $off, 'order' => $order, 'hidden' => $hidden, 'shown' => array_values(array_diff($shown, $pinned))];
+        $grid = [];
+        foreach ($parts as $part) {
+            $size = (int)($input['width'][$part] ?? 0);
+            if ($size >= 1 && $size <= 12) {
+                $grid[$part] = [$size, max(1,min(12,(int)($input['rank'][$part] ?? 1))), max(0,min(900,(int)($input['height'][$part] ?? 0)))];
+            }
+        }
+        if (!$admin) return ['grid'=>$grid,'off' => $off, 'order' => $order, 'hidden' => $hidden, 'shown' => array_values(array_diff($shown, $pinned))];
         $locked = isset($input['locked']);
-        return compact('order', 'hidden', 'pinned', 'locked', 'off');
+        return compact('grid','order', 'hidden', 'pinned', 'locked', 'off');
     }
 }
