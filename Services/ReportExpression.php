@@ -12,7 +12,7 @@ final class ReportExpression
     public function __construct(string $source)
     {
         if(strlen($source)>400) self::invalid();
-        preg_match_all('/\[\d+-\d+-\d+\]|"[^"]*"|\d+(?:\.\d+)?|[A-Za-z]+|>=|<=|<>|!=|\S/u',$source,$matches);
+        preg_match_all('/\[\d+-\d+-\d+\]|"[^"]*"|\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9]*|>=|<=|<>|!=|\S/u',$source,$matches);
         $this->tokens=$matches[0];
         if(count($this->tokens)>160) self::invalid();
         $this->tree=$this->parse();
@@ -45,12 +45,24 @@ final class ReportExpression
                 if(!$this->take(')'))self::invalid();
             }
             $function=strtoupper($t);
+            $function=match($function){'IIF'=>'IF','DATESERIAL'=>'DATE','REPLACE'=>count($args)===3?'SUBSTITUTE':'REPLACE',default=>$function};
             $arity=match($function){
-                'TODAY','NOW','PAGE','TOTALPAGES','ROWNUMBER','GROUPCOUNT'=>[0,0],
+                'GROUPINDEX','LEVEL','TODAY','NOW','PAGE','TOTALPAGES','ROWNUMBER','GROUPCOUNT'=>[0,0],
                 'ABS','CEIL','CEILING','FLOOR','ISNULL','NOT','LEN','UPPER','LOWER','TRIM','YEAR','MONTH','DAY','WEEKDAY','GROUPSUM','PAGESUM','RUNNINGSUM','PREVIOUS','NEXT'=>[1,1],
-                'MOD','POWER','LEFT','RIGHT','DATEDIFF','DATEADD','COUNTIF'=>[2,2],
+                'MOD','POWER','LEFT','RIGHT','COUNTIF'=>[2,2],
                 'IF','MID','SUBSTITUTE','DATE'=>[3,3],
                 'REPLACE'=>[4,4],
+                'DATEADD','DATEDIFF'=>[2,3],
+                'ACOS','ASIN','ATAN','COS','COSH','EXP','FIX','LOG','LOG10','SIGN','SIN','SINH','SQRT','TAN','TANH','TRUNCATE','TOLOWER','TOUPPER','TRIMSTART','TRIMEND','ISARRAY','ISDATE','ISNOTHING','ISNUMERIC','TOBOOLEAN','TOCHAR','TODATETIME','TOINT16','TOINT32','TOINT64','TOUINT16','TOUINT32','TOUINT64','TODECIMAL','TOBYTE','TODOUBLE','TOSINGLE','TOSTRING','HOUR','MINUTE','SECOND','QUARTER','QUARTERNAME','DATEVALUE','TIMEVALUE','FIRST','LAST','MEDIAN','DISTINCTSUM','STDEV','STDEVP','VAR','VARP','MODE','TOARRAY'=>[1,1],
+                'ATAN2','BIGMUL','IEEEREMAINDER','POW','CONTAINS','ENDSWITH','STARTSWITH','INSTR','FORMAT','ADDYEARS','ADDMONTHS','ADDDAYS','ADDHOURS','ADDMINUTES','ADDSECONDS','ADDMILLISECONDS','RUNNINGVALUE','DATEPART'=>[2,2],
+                'COUNTROWS','DATESTRING','TIMEOFDAY','TIMER','TIMESTRING'=>[0,0],
+                'LOOKUP','LOOKUPSET'=>[3,4],
+                'JOIN','MONTHNAME'=>[1,2],
+                'WEEKDAYNAME'=>[1,3],
+                'INDEXOF','LASTINDEXOF','SUBSTRING'=>[2,3],
+                'CHOOSE'=>[2,160],
+                'AGGREGATEIF','TIMESERIAL'=>[3,3],
+                'PARTITION'=>[4,4],
                 'ROUND','ROUNDUP','ROUNDDOWN','EOMONTH'=>[1,2],
                 'SUMIF'=>[2,3],
                 'SWITCH'=>[3,160],
@@ -68,17 +80,30 @@ final class ReportExpression
         return $node;
     }
 
-    public function run(array $rows,int $index=0,int $page=1,int $pages=1,int $cap=2000): mixed
+    public function run(array $rows,int $index=0,int $page=1,int $pages=1,int $cap=2000,int $group=1,int $level=0): mixed
     {
-        return $this->evaluate($this->tree,$rows,$index,$page,$pages,$cap);
+        $this->group=$group;
+        $this->level=$level;
+        $this->budget=50000;
+        $v=$this->evaluate($this->tree,$rows,$index,$page,$pages,$cap);
+        if(is_array($v))self::invalid();
+        return $v;
     }
 
+    private int $budget,$group,$level;
     private function evaluate(array $node,array $rows,int $i,int $p,int $pages,int $cap): mixed
     {
+        if(--$this->budget<0)self::invalid();
         [$fn,$args]=$node;
         if($fn==='value') return $args;
         if($fn==='ref')return array_key_exists($args,$rows[$i])?$rows[$i][$args]:self::invalid();
         $get=fn($n)=>$this->evaluate($args[$n]??self::invalid(),$rows,$i,$p,$pages,$cap);
+        if($fn==='GROUPINDEX')return $this->group;
+        if($fn==='LEVEL')return $this->level;
+        if($fn==='CHOOSE'){
+            $n=$get(0);
+            return is_numeric($n)&&$n>=1&&$n<count($args)&&$n==(int)$n?$get((int)$n):self::invalid();
+        }
         if($fn==='IF'&&count($args)===3)return $get(0)?$get(1):$get(2);
         if(in_array($fn,['IFS','AND','OR','COALESCE','SWITCH'],true)){
             $start=$fn==='SWITCH'?1:0;
@@ -111,7 +136,32 @@ final class ReportExpression
             }
             return array_sum(array_map(fn($row)=>is_numeric($row[$key])?$row[$key]:self::invalid(),$set));
         }
+        if(in_array($fn,['FIRST','LAST','MEDIAN','DISTINCTSUM','STDEV','STDEVP','VAR','VARP','MODE','TOARRAY','RUNNINGVALUE','LOOKUP','LOOKUPSET','AGGREGATEIF'],true)
+            ||(count($args)===1&&$args[0][0]==='ref'&&in_array($fn,['SUM','AVG','MIN','MAX','COUNT','COUNTDISTINCT'],true))){
+            $lookup=in_array($fn,['LOOKUP','LOOKUPSET'],true);
+            if($lookup&&isset($args[3])&&$get(3)!=='rows')self::invalid();
+            $source=$lookup?$get(0):null;
+            $list=[];
+            $at=fn($k,$j)=>$this->evaluate($args[$k],$rows,$j,$p,$pages,$cap);
+            foreach($rows as $j=>$row){
+                if($fn==='RUNNINGVALUE'&&$j>$i)break;
+                if($lookup&&$at(1,$j)!=$source)continue;
+                if($fn==='AGGREGATEIF'&&!$at(0,$j))continue;
+                $v=$at($lookup||$fn==='AGGREGATEIF'?2:0,$j);
+                if(is_array($v))self::invalid();
+                $list[]=$v;
+                if($fn==='LOOKUP')break;
+            }
+            return ReportFunctions::aggregate(in_array($fn,['RUNNINGVALUE','AGGREGATEIF'],true)?strtoupper($get(1)):$fn,$list);
+        }
         $a=array_map($get,array_keys($args));
+        if(array_filter($a,'is_array')&&!in_array($fn,['ISARRAY','INDEXOF','JOIN'],true))self::invalid();
+        if($fn==='COUNTROWS')return count($rows);
+        if(ReportFunctions::supports($fn,count($a))){
+            $v=ReportFunctions::call($fn,$a);
+            if((is_float($v)&&!is_finite($v))||(is_string($v)&&strlen($v)>4096))self::invalid();
+            return $v;
+        }
         if(!$a)self::invalid();
         $x=$a[0];$y=$a[1]??0;$z=$a[2]??0;
         if(in_array($fn,['YEAR','MONTH','DAY','EOMONTH','DATEADD','DATEDIFF','WEEKDAY'],true)){

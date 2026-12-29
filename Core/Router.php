@@ -241,20 +241,6 @@ class Router
             }
         }
 
-        // 特別なケース: 組織コードの重複チェックAPI
-        if (strpos($path, '/api/organizations/check-code') !== false && $method === 'GET') {
-            $controller = new \Controllers\OrganizationController();
-
-            // クエリパラメータをそのまま渡す
-            $params = $_GET;
-            $response = $controller->apiCheckCodeUnique($params);
-
-            $this->sendNoCacheHeaders();
-            header('Content-Type: application/json');
-            echo json_encode(RuntimeI18n::translateApiPayload($response), JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
         // API用ルートを先にチェック
         foreach ($this->apiRoutes as $route) {
             list($matched, $params) = $this->matchRoute($route, $method, $path);

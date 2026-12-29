@@ -50,14 +50,14 @@ $unreadChatCount = 0;
 $settingModel = new \Models\Setting();
 $appName = $settingModel->getAppName();
 $companyName = $settingModel->getCompanyName();
-$appVersion = (string)$settingModel->get('app_version', 'v1.5.0');
+$appVersion = (string)$settingModel->get('app_version', 'v1.6.0');
 $configPath = __DIR__ . '/../../config/config.php';
 if ($appVersion === '' && file_exists($configPath)) {
     $cfg = require $configPath;
     $appVersion = (string)($cfg['app']['version'] ?? '');
 }
 if ($appVersion === '') {
-    $appVersion = 'v1.5.0';
+    $appVersion = 'v1.6.0';
 }
 $pwaEnabled = filter_var((string)$settingModel->get('pwa_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
 $pwaThemeColor = (string)$settingModel->get('pwa_theme_color', '#2b7de9');

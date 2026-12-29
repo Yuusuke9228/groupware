@@ -67,7 +67,7 @@ final class WebAppQuery
             $db = $node['db'] ?? null;
             $this->check(is_int($db) && isset($this->catalog[$db]) && is_array($node['columns'] ?? null));
             $alias = "r$i";
-            $order[] = "$alias.id";
+            $order[] = count($select);
             if (!$i) {
                 $from = "web_database_records r0";
                 $where = "r0.database_id=$db";
@@ -115,6 +115,8 @@ final class WebAppQuery
             $this->check(is_string($value) && strlen($value)<=512);
             if ($op === 'contains') {
                 $predicate[] = "INSTR($column, ?) > 0";
+            } elseif ($filter['field']===0 && in_array($op,['>=','<='],true) && ctype_digit($value) && strlen($value)<=10) {
+                $predicate[] = "$column $op ?";
             } elseif (in_array($op,['=','<>'],true)) {
                 $predicate[] = "CAST($column AS CHAR) $op ?";
             } else {
@@ -124,7 +126,7 @@ final class WebAppQuery
             $bindings[] = $value;
         }
         if ($predicate) $where .= ' AND '.implode(' AND ', $predicate);
-        $sql = 'SELECT '.implode(',',$select)." FROM $from WHERE $where ORDER BY ".implode(',',$order).' LIMIT 2001';
+        $sql = 'SELECT '.implode(',',$select)." FROM $from WHERE $where LIMIT 2001";
         // LIMIT alone does not bound the work needed to sort a branching join.
         if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
             $sql = stripos($this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION), 'MariaDB') !== false
@@ -137,6 +139,11 @@ final class WebAppQuery
         if (count($rows)>2000) {
             throw new \LengthException('Result exceeds 2000 rows');
         }
+        // Sorting before LIMIT forces a full scan even for rejected million-row results.
+        usort($rows,static function($a,$b)use($order){
+            foreach($order as $key)if($cmp=$a[$key]<=>$b[$key])return $cmp;
+            return 0;
+        });
         return compact('labels','rows');
     }
 }

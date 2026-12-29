@@ -635,7 +635,12 @@ class TaskController extends Controller
         }
 
         // ユーザーがこの項目を編集する権限があるかチェック
-        // （現在のシンプルな実装ではチェックなし）
+        $item = $this->taskModel->getChecklistItem($itemId);
+        $checklist = $item ? $this->taskModel->getChecklist($item['checklist_id']) : null;
+        if (!$checklist) return ['error' => 'Not found', 'code' => 404];
+        if (!$this->taskModel->canUserEditCard($checklist['card_id'], $userId)) {
+            return ['error' => 'Forbidden', 'code' => 403];
+        }
 
         $result = $this->taskModel->updateChecklistItem($itemId, [
             'is_checked' => (bool)$data['is_checked']
@@ -1140,6 +1145,9 @@ class TaskController extends Controller
             return ['error' => '権限がありません', 'code' => 403];
         }
 
+        if (!$this->taskModel->canUserEditCard($cardId, $userId)) {
+            return ['error' => 'Forbidden', 'code' => 403];
+        }
         $result = $this->taskModel->updateCardOrder($cardId, $data['list_id'], $data['position'], $userId);
 
         if ($result) {

@@ -42,6 +42,29 @@
         wrap.append(label);
         return el;
     }
+    async function renderBackground(file){
+        if(!file)return [];
+        if(file.size>10000000)throw Error(t('背景PDFは10MBまで','Maximum background PDF: 10 MB'));
+        const lib=await import(BASE_PATH+'/js/vendor/studio-pdf.js');
+        lib.GlobalWorkerOptions.workerSrc=BASE_PATH+'/js/vendor/studio-worker.js';
+        const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useWasm:false});
+        try{
+            const doc=await task.promise, images=[];
+            if(doc.numPages>10)throw Error(t('背景は10ページまで','Maximum 10 background pages'));
+            for(let i=1;i<=doc.numPages;i++){
+                const page=await doc.getPage(i);
+                const {width,height}=page.getViewport({scale:1});
+                const viewport=page.getViewport({scale:1800/Math.max(width,height)});
+                const canvas=document.createElement('canvas');
+                canvas.width=Math.round(viewport.width);
+                canvas.height=Math.round(viewport.height);
+                await page.render({canvas,viewport}).promise;
+                images.push(canvas.toDataURL('image/jpeg',0.89).split(',')[1]);
+                canvas.width=0;
+            }
+            return images;
+        }finally{await task.destroy();}
+    }
     const designer = window.webdbLayout({element,button,input,select,checkbox,t,byId,admin,installed,token,create,visible});
     if (!databases.length) {
         error.textContent = t('先にデータベースを作成してください。','Create a database first.');
@@ -125,12 +148,23 @@
                     const help=t('日本時間・毎月は28日まで。保存し直すと予約は解除されます。結果は7日間保持。','Tokyo time. Monthly: days 1–28. Saving cancels the job. Results expire in seven days.');
                     element(area,'small',help);
                     const form=element(area,'div','','d-flex flex-wrap gap-2');
+                    element(area,'small',t('予約背景PDFは画像化して保存。用紙比率を合わせ、毎回選び直してください（1ページ反復または出力と同じ枚数、最大10ページ）。','Background saved as images. Reselect when scheduling. Match aspect ratio; one repeating page or exact page count, up to 10.'));
+                    const bg=input(form,t('予約背景PDF','Scheduled background PDF'));
+                    bg.type='file';bg.accept='application/pdf';
+                    const signature=admin?select(form,t('署名方式','Signature'),[['',t('署名なし','Unsigned')],['demo',t('デモ自己署名','Demo self-signed')],['certificate',t('設定済み証明書','Configured certificate')]],'',()=>{}):null;
+                    if(admin)button(form,t('今すぐPDF出力（背景なし）','Export now without background'),()=>perform(async()=>{
+                        const res=await post('pdf',{signature:signature.value});
+                        if(!res.ok)throw Error((await res.json()).error);
+                        const a=document.createElement('a');
+                        a.download='report-'+app.id+'.pdf';
+                        a.href=URL.createObjectURL(await res.blob());a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+                    }));
                     const start=input(form,t('開始日時','Start'));start.type='datetime-local';
                     const cadence=select(form,t('頻度','Frequency'),[['once',t('1回','Once')],['day',t('毎日','Daily')],['week',t('毎週','Weekly')],['month',t('毎月','Monthly')]],'once',()=>{});
                     const mail=admin?checkbox(form,t('管理者本人の登録メールにPDFを添付','Attach PDF to my administrator email'),false):null;
                     const status=element(area,'div');
                     const update=action=>perform(async()=>{
-                        const res=await post(action,{start:start.value,cadence:cadence.value,mail:!!mail?.checked});
+                        const res=await post(action,{start:start.value,cadence:cadence.value,mail:!!mail?.checked,signature:action==='schedule'?signature?.value:'',background:action==='schedule'?await renderBackground(bg.files[0]):[]});
                         const data=await res.json();
                         if(!res.ok)throw Error(data.error);
                         status.replaceChildren();
@@ -138,7 +172,7 @@
                         if(!j){status.textContent=t('予約なし','No schedule');return;}
                         if(mail)mail.checked=!!+j.mail_owner;
                         const state={mail_error:t('メール送信失敗','Mail failed'),ready:t('生成済','Generated'),pending:t('待機中','Waiting'),failed:t('失敗・再登録してください','Failed. Reschedule.')};
-                        status.textContent=[state[j.state],j.generated_at,j.next_run.startsWith('9999')?'':t('次回 ','Next ')+j.next_run].filter(Boolean).join(' / ');
+                        status.textContent=[state[j.state],j.signature_mode?signature?.querySelector('option[value="'+j.signature_mode+'"]')?.textContent:'',+j.background_pages?t('背景あり','Background set'):'',j.generated_at,j.next_run.startsWith('9999')?'':t('次回 ','Next ')+j.next_run].filter(Boolean).join(' / ');
                         if(+j.available)button(status,t('予約PDF取得','Download scheduled PDF'),()=>perform(async()=>{
                             const res=await post('fetchJob');
                             if(!res.ok||!res.headers.get('Content-Type')?.includes('application/pdf'))throw Error(t('取得失敗','Download failed'));

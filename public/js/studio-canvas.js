@@ -370,7 +370,9 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
             }
             indexes.set(b,index);
         }
+        let groupIndex=0;
         for(const docRows of groups.values()) {
+            groupIndex++;
             const first=docRows[0];
             const tables=new Map();
             let count=1;
@@ -392,7 +394,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                 const cap=Math.min(r.limit||20,Math.floor(b.h/(b.font*0.48+1.2))-3-(b.subtotal?1:0));
                 if(cap<1) fail();
                 const n=Math.max(1,Math.ceil(distinct.length/cap));
-                const lines=distinct.map((a,i)=>b.columns.map(c=>value(c,a,{rows:distinct,i,cap,page:Math.floor(i/cap)+1,pages:n})));
+                const lines=distinct.map((a,i)=>b.columns.map(c=>value(c,a,{groupIndex,rows:distinct,i,cap,page:Math.floor(i/cap)+1,pages:n})));
                 tables.set(b,{lines,cap,n});count=Math.max(count,n);
             }
             if(pages.childElementCount+count>100) throw Error(t('100ページ以内に絞ってください','Limit output to 100 pages'));
@@ -457,7 +459,7 @@ window.studioCanvas=function({visible,token,box,r,cols,options,filtered,t,row,el
                             Number(lines.reduce((total,a)=>total+num(a[i]),0).toFixed(8)):i===0?t('合計','Total'):null),'th');
                         table.querySelectorAll('td,th').forEach(c=>c.style.padding='0.4mm');
                     } else {
-                        const ctx={rows:docRows,page:p+1,pages:count,cap:r.limit||20};
+                        const ctx={groupIndex,rows:docRows,page:p+1,pages:count,cap:r.limit||20};
                         const v=value(b,first,ctx);
                         if(!b.expr&&docRows.some(a=>value(b,a,ctx)!==v)) fail();
                         if(['code','qr'].includes(b.kind)) {

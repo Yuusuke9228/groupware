@@ -85,10 +85,10 @@ final class StudioPdf
 
     public function count(): int { return $this->canvas?->count()??count($this->docs); }
 
-    public function pdf(?int $only=null): string
+    public function pdf(?int $only=null,array $background=[],string $signature=''): string
     {
         require_once __DIR__.'/../vendor/autoload.php';
-        if($this->canvas)return $this->canvas->pdf($only);
+        if($this->canvas)return $this->canvas->pdf($only,$background,$signature);
         $r=$this->report;
         $wide=($r['paper']??'')==='landscape';
         $media=$r['media']??'A4';
@@ -96,6 +96,8 @@ final class StudioPdf
             'postcard'=>[100,148],'receipt'=>[80,297]][$media];
         if($wide) [$w,$h]=[$h,$w];
         $pdf=new \TCPDF($wide?'L':'P','mm',[$w,$h],true,'UTF-8',false);
+
+        if($signature!=='')ReportSeal::sign($pdf,$signature==='demo');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetMargins(10,10,10);
@@ -125,6 +127,7 @@ final class StudioPdf
             foreach($parts as $p=>$part){
                 if(++$pages>100) throw new \InvalidArgumentException();
                 $pdf->AddPage();
+                if($background)ReportSeal::page($pdf,$background,$pages,$w,$h);
                 $write(($r['issuer']??'').'   '.($p+1).' / '.count($parts),9,'R');
                 $write($r['title']??'',16,'C',12);
                 foreach($headers as $c) $write($c['label'].'   '.self::format($doc['head'][$c['key']],$c));
@@ -158,6 +161,7 @@ final class StudioPdf
             }
         }
         if(!$pages) throw new \InvalidArgumentException();
+        if(count($background)>1&&count($background)!==$pages)throw new \InvalidArgumentException();
         return $pdf->Output('report.pdf','S');
     }
 

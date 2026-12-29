@@ -26,7 +26,10 @@ foreach($jobs as $job){
             $nodes=json_decode($app['definition'],true)['nodes'];
             if(!array_diff(array_column($nodes,'db'),array_keys($query->catalog())))$visible[$app['id']]=$app;
         }
-        $bytes=Services\StudioPdf::authorized($def,$query,$visible,(int)$id,$job['locale']==='en')->pdf();
+        $signature=$job['signature_mode']??'';
+        if($signature!=='' && $user['role']!=='admin')throw new RuntimeException();
+        $background=json_decode($job['background']??'[]',true,16,JSON_THROW_ON_ERROR);
+        $bytes=Services\StudioPdf::authorized($def,$query,$visible,(int)$id,$job['locale']==='en')->pdf(null,$background,$signature);
         if(strlen($bytes)>3000000)throw new LengthException();
         $due=new DateTimeImmutable($job['next_run']);
         $interval=match($job['cadence']){
@@ -34,8 +37,8 @@ foreach($jobs as $job){
         };
         if($interval)while($due<=$now)$due=$due->modify($interval);
         $next=$interval?$due->format('Y-m-d H:i:s'):'9999-12-31 00:00:00';
-        $saved=$db->query("UPDATE studio_jobs SET next_run=?,state='ready',generated_at=?,result=? WHERE app_id=? AND revision=? AND next_run=?",
-            [$next,$stamp,$bytes,$id,$job['revision'],$job['next_run']]);
+        $saved=$db->query("UPDATE studio_jobs SET next_run=?,state='ready',generated_at=?,result=? WHERE app_id=? AND revision=? AND next_run=? AND generation <=> ?",
+            [$next,$stamp,$bytes,$id,$job['revision'],$job['next_run'],$job['generation']]);
         if(!$saved->rowCount())continue;
         if(!empty($job['mail_owner'])){
             if($user['role']!=='admin')throw new RuntimeException();
@@ -43,14 +46,14 @@ foreach($jobs as $job){
                 (new Core\Mailer())->send($job['email'],'TeamSpace PDF #'.$id,
                     $job['locale']==='en'?'Scheduled report attached.':'予約帳票を添付しました。',false,$bytes);
             }catch(Throwable $mailError){
-                $db->execute("UPDATE studio_jobs SET state='mail_error' WHERE app_id=? AND revision=? AND generated_at=?",[$id,$job['revision'],$stamp]);
+                $db->execute("UPDATE studio_jobs SET state='mail_error' WHERE app_id=? AND revision=? AND generated_at=? AND generation <=> ?",[$id,$job['revision'],$stamp,$job['generation']]);
                 throw $mailError;
             }
         }
         echo "Report $id ready\n";
     }catch(Throwable $e){
         $errors++;
-        $db->execute("UPDATE studio_jobs SET state='failed',result=NULL WHERE app_id=? AND revision=? AND next_run=?",[$id,$job['revision'],$job['next_run']]);
+        $db->execute("UPDATE studio_jobs SET state='failed',result=NULL WHERE app_id=? AND revision=? AND next_run=? AND generation <=> ?",[$id,$job['revision'],$job['next_run'],$job['generation']]);
         fwrite(STDERR,"Report $id failed: ".get_class($e)."\n");
     }
 }

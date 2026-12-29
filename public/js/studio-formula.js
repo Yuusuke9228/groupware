@@ -2,9 +2,11 @@
 function studioFormula(source,lookup,context={}) {
     const fail=()=>{throw Error('Invalid formula: '+source.slice(0,100));};
     if(typeof source!=='string'||source.length>400) fail();
-    const tokens=source.match(/"[^"]*"|\[[0-9]+-\d+-\d+\]|\d+(?:\.\d+)?|[A-Za-z]+|>=|<=|<>|!=|\S/g)||[];
+    const tokens=source.match(/"[^"]*"|\[[0-9]+-\d+-\d+\]|\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9]*|>=|<=|<>|!=|\S/g)||[];
     if(tokens.length>160) fail();
-    let pos=0;
+    let pos=0,budget=50000;
+    context={...context};
+    const extra=typeof module!=='undefined'?require('./studio-functions.js'):studioFunctions;
     const take=s=>tokens[pos]===s&&++pos;
     const need=s=>take(s)||fail();
     const ops=new Map([['=',1],['!=',1],['<>',1],['>',1],['<',1],['>=',1],['<=',1],['+',2],['-',2],['*',3],['/',3],['%',3],['^',4]]);
@@ -14,7 +16,7 @@ function studioFormula(source,lookup,context={}) {
         if(!token) fail();
         if(token==='('){left=parse();need(')');}
         else if(token==='-'){const a=parse(4);left=()=>-a();}
-        else if(token[0]==='[')left=()=>lookup(token.slice(1,-1));
+        else if(token[0]==='[')left=()=>context.read&&context.rows&&context.i!=null?context.read(context.rows[context.i],token.slice(1,-1)):lookup(token.slice(1,-1));
         else if(token.startsWith('"')&&token.length>1)left=()=>token.slice(1,-1);
         else if(/^\d/.test(token)) left=()=>Number(token);
         else {
@@ -22,7 +24,13 @@ function studioFormula(source,lookup,context={}) {
             const args=tokens[pos]===')'?[]:[parse()];
             while(take(',')) args.push(parse());
             need(')');
-            const fn=token.toUpperCase();
+            let fn=token.toUpperCase();
+            if(fn==='IIF')fn='IF';
+            if(fn==='DATESERIAL')fn='DATE';
+            if(fn==='REPLACE'&&args.length===3)fn='SUBSTITUTE';
+            const ext=extra(fn,args,context,fail);
+            if(ext)left=ext;
+            else
             if(!args.length&&['TODAY','NOW','PAGE','TOTALPAGES','ROWNUMBER','GROUPCOUNT'].includes(fn)){
                 left=()=>{
                     const today=new Date(Date.now()+32400000).toISOString().replace('T',' ');
@@ -128,12 +136,12 @@ function studioFormula(source,lookup,context={}) {
             };
         }
         const run=left;
-        const result=()=>{const v=run();return v===null||Number.isFinite(v)||(typeof v==='string'&&v.length<=4096)?v:fail();};
+        const result=()=>{if(--budget<0)fail();const v=run();return Array.isArray(v)||v===null||Number.isFinite(v)||(typeof v==='string'&&v.length<=4096)?v:fail();};
         if(pos===begin+1&&token.startsWith('['))result.key=token.slice(1,-1);
         return result;
     }
     const run=parse();
     if(pos!==tokens.length) fail();
-    return run();
+    const result=run();return Array.isArray(result)?fail():result;
 }
 if(typeof module!=='undefined') module.exports=studioFormula;

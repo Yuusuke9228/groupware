@@ -7,7 +7,8 @@ final class CanvasPdf
     private array $docs=[];
     private array $sources=[];
     private array $formulas=[];
-    private int $pages=0;
+    private int $pages=0,$groupIndex=1,$level=0;
+    private array $background=[];
     private int $work=0;
     private \TCPDF $pdf;
 
@@ -60,16 +61,19 @@ final class CanvasPdf
 
     public function count(): int {return count($this->docs);}
 
-    public function pdf(?int $only=null): string
+    public function pdf(?int $only=null,array $background=[],string $signature=''): string
     {
         require_once __DIR__.'/../vendor/autoload.php';
         $this->pages=$this->work=0;
         $pdf=$this->pdf=new \TCPDF('P','mm','A4',true,'UTF-8',false);
+        $this->background=$background;
+        if($signature!=='')ReportSeal::sign($pdf,$signature==='demo');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetAutoPageBreak(false,0);
         $pdf->SetMargins(0,0,0);
-        foreach($this->docs as $i=>$rows)if($only===null||$i===$only)$this->draw($this->definition,$rows);
+        foreach($this->docs as $i=>$rows)if($only===null||$i===$only)$this->draw($this->definition,$rows,$i+1,0);
+        if(count($background)>1&&count($background)!==$this->pages)throw new \InvalidArgumentException();
         return $pdf->Output('canvas.pdf','S');
     }
 
@@ -87,7 +91,7 @@ final class CanvasPdf
         if(++$this->work>60000)throw new \InvalidArgumentException();
         if(empty($c['expr']))return $rows[$i][$c['key']];
         $expr=$this->formulas[$c['expr']]??=new ReportExpression($c['expr']);
-        return $expr->run($rows,$i,$page,$pages,$cap);
+        return $expr->run($rows,$i,$page,$pages,$cap,$this->groupIndex,$this->level);
     }
 
     private function cell(float $x,float $y,float $w,float $h,string $s,string $align='L',bool $border=false): void
@@ -96,8 +100,10 @@ final class CanvasPdf
         $this->pdf->Cell($w,$h,$s,(int)$border,0,$align,false,'',1);
     }
 
-    private function draw(array $def,array $rows): void
+    private function draw(array $def,array $rows,int $groupIndex,int $level): void
     {
+        $this->groupIndex=$groupIndex;
+        $this->level=$level;
         $r=$def['report'];
         $pdf=$this->pdf;
         $first=$rows[0];
@@ -128,7 +134,7 @@ final class CanvasPdf
                     isset($a[$link])&&(string)$a[$link]===(string)$parent));
                 if(!empty($b['nested'])){
                     $child=$this->sources[$b['app']][0];
-                    foreach(self::groups($child,$set) as $group)$children[]=[$child,$group];
+                    foreach(self::groups($child,$set) as $idx=>$group)$children[]=[$child,$group,$idx+1];
                     continue;
                 }
             }
@@ -158,6 +164,7 @@ final class CanvasPdf
         for($p=1;$p<=$count;$p++){
             if(++$this->pages>100)throw new \InvalidArgumentException();
             $pdf->AddPage($wide?'L':'P',[$width,$height]);
+            if($this->background)ReportSeal::page($pdf,$this->background,$this->pages,$width,$height);
             foreach($blocks as $k=>$b){
                 if(!empty($b['nested']))continue;
                 if(($b['when']??'')==='first'&&$p!==1||($b['when']??'')==='last'&&$p!==$count)continue;
@@ -231,7 +238,7 @@ final class CanvasPdf
                 $this->cell($x,$y,$w,$h,$s,['left'=>'L','center'=>'C','right'=>'R'][$b['align']]);
             }
         }
-        foreach($children as [$child,$group])$this->draw($child,$group);
+        foreach($children as [$child,$group,$idx])$this->draw($child,$group,$idx,$level+1);
     }
 
     private function analytics(array $b,array $rows,float $x,float $y,float $w,float $h): void

@@ -123,10 +123,18 @@ fs.mkdirSync(dir,{recursive:true});
             revision=+item.revision;
             assert.equal(revision,3);
             assert.match(item.name,/^QA history/);
+            p.on('console',msg=>{if(msg.type()==='error')console.log(msg.text().slice(0,150));});
             const local=base.includes('127.0.0.1');
             let attachment;
             const start=new Date(Date.now()+9*3600000).toISOString().slice(0,16);
-            assert.equal((await post('schedule',id,{revision,start,cadence:'once',mail:local})).status(),200);
+            await p.getByText('予約出力',{exact:true}).click();
+            await p.getByLabel('開始日時',{exact:true}).fill(start);
+            await p.getByLabel('予約背景PDF',{exact:true}).setInputFiles(dir+'/'+baseSheet.name.slice(7)+'.pdf');
+            await p.getByLabel('署名方式').selectOption('demo');
+            if(local)await p.getByLabel('管理者本人の登録メールにPDFを添付').check();
+            const queued=p.waitForResponse(r=>r.request().postData()?.includes('"action":"schedule"'));
+            await click('予約登録');
+            assert.equal((await queued).status(),200);
             if(base.includes('127.0.0.1')||process.env.STUDIO_WAIT_CRON){
                 if(!base.includes('127.0.0.1')){
                     for(let n=0;n<22;n++){
@@ -139,6 +147,10 @@ fs.mkdirSync(dir,{recursive:true});
                 attachment=await require('./mail-worker.cjs')();
                 const scheduled=await post('fetchJob',id,{revision});
                 assert.equal(scheduled.status(),200);
+                const signed=dir+'/signed.pdf';
+                require('fs').writeFileSync(signed,await scheduled.body());
+                assert.match(execFileSync('pdfsig',['-nocert',signed]).toString(),/Signature is Valid/);
+                assert.match(execFileSync('pdfimages',['-list',signed]).toString(),/1800/);
                 if(local)assert.deepEqual(attachment,await scheduled.body());
                 assert.equal((await scheduled.body()).toString('ascii',0,5),'%PDF-');
                 assert.equal((await post('cancelJob',id,{revision})).status(),200);

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.0
+
+- [署名付きPDF、予約背景、帳票式拡張、クエリ最適化](docs/releases/v1.6.0.md)
+
 ## v1.5.0
 
 - [自由配置PDF、子帳票、差し込み、集計式、承認・メール連携](docs/releases/v1.5.0.md)

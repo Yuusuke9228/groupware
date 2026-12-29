@@ -68,7 +68,7 @@ final class WebAppController extends Controller
                 'title'=>tr_text('アプリスタジオ','App Studio'),
                 'scriptHashes'=>$scriptHashes,
                 'studio'=>compact('token','catalog','visible','uid','admin','create','installed'),
-                'jsFiles'=>array_merge($plugins,['vendor/pdf-lib.min.js','vendor/bwip-js-min.js','studio-formula.js','studio-canvas.js','webdb-layout.js','webdb-studio.js'])
+                'jsFiles'=>array_merge($plugins,['vendor/pdf-lib.min.js','vendor/bwip-js-min.js','studio-functions.js','studio-formula.js','studio-canvas.js','webdb-layout.js','webdb-studio.js'])
             ]);
             return;
         }
@@ -110,6 +110,10 @@ final class WebAppController extends Controller
         $def = $input['definition'] ?? [];
         $name = is_string($input['name'] ?? null) ? trim($input['name']) : '';
         $shared = !empty($input['shared']);
+        $signature=$input['signature']??'';
+        if ($signature!=='' && (!is_int($id) || !$admin || !in_array($signature,['demo','certificate'],true)
+            || (int)($visible[$id]['owner_id']??0)!==$uid)) $this->json(['error'=>'Forbidden'],403);
+        if ($signature==='certificate' && !getenv('TEAMSPACE_PDF_P12')) $this->json(['error'=>tr_text('署名証明書が未設定です','Certificate not configured')],422);
         if (in_array($action,['schedule','cancelJob','jobStatus','fetchJob'],true)) {
             if (!$create || !is_int($id) || (int)($visible[$id]['owner_id']??0)!==$uid) $this->json(['error'=>'Forbidden'],403);
             $revision=(int)$visible[$id]['revision'];
@@ -129,11 +133,16 @@ final class WebAppController extends Controller
                     || empty($def['report'][empty($def['report']['free'])?'columns':'blocks'])) {
                     $this->json(['error'=>tr_text('開始日時を確認してください。毎月は28日までです。','Check start time. Monthly runs require day 1-28.')],422);
                 }
-                $db->execute("INSERT INTO studio_jobs(app_id,revision,cadence,next_run,locale,mail_owner) VALUES(?,?,?,?,?,?)
-                    ON DUPLICATE KEY UPDATE mail_owner=VALUES(mail_owner),revision=VALUES(revision),cadence=VALUES(cadence),next_run=VALUES(next_run),locale=VALUES(locale),state='pending',result=NULL,generated_at=NULL",
-                    [$id,$revision,$cadence,$date->format('Y-m-d H:i:s'),get_locale()==='en'?'en':'ja', (int)($admin && ($input['mail']??false)===true)]);
+                try {
+                    $background=\Services\ReportSeal::backgrounds($input['background']??[]);
+                } catch (\Throwable $e) {
+                    $this->json(['error'=>tr_text('予約背景を確認してください','Invalid scheduled background')],422);
+                }
+                $db->execute("INSERT INTO studio_jobs(app_id,revision,cadence,next_run,locale,mail_owner,background,signature_mode,generation) VALUES(?,?,?,?,?,?,?,?,?)
+                    ON DUPLICATE KEY UPDATE generation=VALUES(generation),background=VALUES(background),signature_mode=VALUES(signature_mode),mail_owner=VALUES(mail_owner),revision=VALUES(revision),cadence=VALUES(cadence),next_run=VALUES(next_run),locale=VALUES(locale),state='pending',result=NULL,generated_at=NULL",
+                    [$id,$revision,$cadence,$date->format('Y-m-d H:i:s'),get_locale()==='en'?'en':'ja', (int)($admin && ($input['mail']??false)===true),json_encode($background),$signature,bin2hex(random_bytes(16))]);
             }
-            $job=$db->fetch('SELECT mail_owner,cadence,next_run,state,generated_at,result IS NOT NULL available FROM studio_jobs WHERE app_id=? AND revision=?',[$id,$revision]);
+            $job=$db->fetch('SELECT mail_owner,signature_mode,JSON_LENGTH(background) background_pages,cadence,next_run,state,generated_at,result IS NOT NULL available FROM studio_jobs WHERE app_id=? AND revision=?',[$id,$revision]);
             if ($action!=='fetchJob') $this->json(['job'=>$job]);
             if (empty($job['available'])) $this->json(['error'=>'Not found'],404);
             try {
@@ -166,7 +175,7 @@ final class WebAppController extends Controller
                 try {
                     $def=json_decode($app['definition'],true);
                     $report=\Services\StudioPdf::authorized($def,$query,$visible,$id,get_locale()==='en');
-                    $bytes=$action==='zip'?$report->zip():$report->pdf();
+                    $bytes=$action==='zip'?$report->zip():$report->pdf(null,[],$signature);
                 } catch (\Throwable $e) {
                     error_log('Studio export: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine());
                     $this->json(['error'=>tr_text('保存済みの帳票と件数を確認してください。','Check the saved report and output limits.')],422);

@@ -5,8 +5,11 @@
             <h2 id="studio-help"><a href="<?= BASE_PATH ?>/webdatabase/studio">App Studio</a></h2>
             <p>In free layout, drag on blank paper or Shift-click blocks to select, move and align them together. Saved PDFs and ZIPs support free layouts. Nested layouts are appended in the saved PDF.</p>
             <p>Server PDFs use the saved report and its filters, not the temporary search. ZIP separates up to 20 documents. Owners can restore a revision as a new version.</p>
-            <p>Overlay a local PDF up to 10 MB with matching dimensions and one or the same number of pages. Backgrounds are never uploaded or scheduled. Visual stamps are not digital signatures.</p>
+            <p>Overlay a local PDF up to 10 MB with matching dimensions and one or the same number of pages. This manual overlay stays on your device. Visual stamps are not digital signatures.</p>
             <p>Choose a row label and numeric measure for bar charts, and a column label for pivots. These aggregate all joined rows. Insert a field into GROUPSUM([0-1-2]) or use IF(PAGE()=1,"First","Continued").</p>
+            <p>Scheduled PDF stores rasterized backgrounds on the server. Match the aspect ratio and provide one repeating page or the exact page count (10 MB, 10 pages max). Reselect on rescheduling. Cancel to remove the background.</p>
+            <p>Administrators can sign their own reports. Demo certificates do not prove identity. Configured certificates require server setup. Immediate exports omit backgrounds.</p>
+            <p>Examples: MEDIAN([0-1-2]), RUNNINGVALUE([0-1-2],"Sum"). LOOKUP searches the current authorized rows ("rows"). Join other tables first.</p>
             <p>Final approval saves a workflow PDF. Administrators may opt into delivery of their own scheduled PDFs to their account email.</p>
             <p>Schedule in Tokyo time. A scheduled worker is required. Refresh status to download the latest output within seven days. Saving or restoring removes the schedule and its output.</p>
             <p>Run the query, open Form builder or Report designer, then save the app. Group documents by parent ID and identify lines by child ID. Repeated line IDs count once. Verify totals before printing. Administrators approve plugins.</p>

@@ -37,6 +37,13 @@ const types='text textarea number date datetime select radio checkbox file user 
             return obj.data;
         };
         const name='QA'+stamp+role;
+        const unique=await request('GET','organizations/check-code?code='+name);
+        assert.equal(unique.unique,true);
+        for(const path of ['schedule/day','schedule/week','schedule/month','schedule/organization-week','schedule/organization-day','schedule/organization-month','notifications/unread','home/unread-counts','messages/unread-count','chat/unread-count','active-users','organizations/tree']){
+            const response=await page.request.get(base+'/api/'+path,{headers:{Accept:'application/json'}});
+            assert.equal(response.status(),200,path);
+            assert.ok(await response.json(),path);
+        }
         for(const [path,body] of [
             ['organizations',{name,code:name}],
             ['users',{username:name,email:name+'@example.invalid',first_name:'QA',last_name:'Test',display_name:name,password:'Qa!0'+require('node:crypto').randomUUID()}]
@@ -52,6 +59,13 @@ const types='text textarea number date datetime select radio checkbox file user 
             await request('POST',path+'/'+id,path==='users'?{display_name:'QA revised'}:{name:'QA revised',code:name});
             await request('DELETE',path+'/'+id);
         }
+        if(role!=='admin')await request('POST','settings/process-email-queue',{},true);
+        else{
+            const payload={title:name,url:'https://example.invalid/'};
+            const link=await request('POST','settings/portal-links',payload);
+            await request('POST','settings/portal-links/'+link.id,{...payload,title:name+' revised'});
+            await request('DELETE','settings/portal-links/'+link.id);
+        }
         if(role!=='admin')await request('POST','task/boards',{name,owner_type:'user',owner_id:1},true);
         for(const [path,body] of [
             ['task/boards',{name,owner_type:'user',owner_id:uid}],
@@ -60,6 +74,29 @@ const types='text textarea number date datetime select radio checkbox file user 
         ]){
             const id=Number((await request('POST',path,body)).id);
             assert.ok(id);
+            if(path==='task/boards'){
+                const list=await request('POST','task/lists',{board_id:id,name});
+                const lp='task/lists/'+list.id;
+                await request('GET',lp);
+                await request('POST',lp,{name:name+' revised'});
+                await request('POST',lp+'/order',{position:1});
+                const card=await request('POST','task/cards',{list_id:list.id,title:name});
+                const cp='task/cards/'+card.id;
+                await request('GET',cp);
+                await request('POST',cp,{title:name+' revised'});
+                await request('POST',cp+'/order',{list_id:list.id,position:1});
+                await request('POST',cp+'/comments',{comment:name});
+                const check=await request('POST',cp+'/checklists',{title:name});
+                const path='task/checklists/'+check.id;
+                const updated=await request('POST',path+'/items',{content:name});
+                const item='task/checklist-items/'+updated.items[0].id;
+                await request('POST',item,{is_checked:true});
+                await request('DELETE',item);
+                await request('DELETE',path);
+                await request('DELETE',cp);
+                await request('DELETE',lp);
+            }
+            if(path==='daily-report')await request('POST',path+'/'+id+'/comment',{comment:name});
             if(path==='daily-report')assert.equal((await page.request.get(base+'/daily-report/view/'+id)).status(),200);
             else await request('GET',path+'/'+id+(path==='task/boards'?'/summary':''));
             await request('POST',path+'/'+id,{...body,[path==='task/boards'?'name':'title']:name+' revised'});
@@ -218,6 +255,22 @@ const types='text textarea number date datetime select radio checkbox file user 
             users.push(uid);
             const actor=await login(name);
             await exercise(actor,role,uid);
+            const task=async(path,data,method='POST')=>{
+                const r=await p.request.fetch(base+'/api/task/'+path,{method,data,headers:{Accept:'application/json'}});
+                assert.equal(r.status(),200,path);
+                return (await r.json()).data;
+            };
+            const board=await task('boards',{name,owner_type:'user',owner_id:1});
+            try{
+                const list=await task('lists',{board_id:board.id,name});
+                const card=await task('cards',{list_id:list.id,title:name});
+                const check=await task('cards/'+card.id+'/checklists',{title:name});
+                const updated=await task('checklists/'+check.id+'/items',{content:name});
+                const item=Number(updated.items[0].id);
+                const r=await actor.request.post(base+'/api/task/checklist-items/'+item,{data:{is_checked:true},headers:{Accept:'application/json'}});
+                assert.equal(r.status(),403);
+                assert.equal(sql('SELECT is_checked FROM task_checklist_items WHERE id='+item),'0');
+            }finally{await task('boards/'+board.id,undefined,'DELETE');}
             await actor.goto(base+'/webdatabase/studio',{waitUntil:'domcontentloaded'});
             const token=await actor.locator('#studio-data').evaluate(n=>JSON.parse(n.textContent).token);
             assert.equal((await actor.request.post(base+'/webdatabase/studio',{data:{action:'plugins',token,approved:{}}})).status(),403);
@@ -226,6 +279,7 @@ const types='text textarea number date datetime select radio checkbox file user 
             const fields={[ids.text]:'ok',[ids.number]:'2',[ids.currency]:'5'};
             for(const grant of ['none','view','edit','admin']) {
                 if(grant!=='none')sql("REPLACE INTO web_database_permissions(database_id,target_type,target_id,permission_level) VALUES("+db+",'user',"+uid+",'"+grant+"')");
+                await report('pdf',foreign,403,{signature:'demo'});
                 for(const action of ['delete','save','history','restore','jobStatus','schedule','cancelJob','fetchJob']) await report(action,foreign,403);
                 await report('pdf',foreign,grant==='none'?403:200);
                 await report('zip',foreign,grant==='none'?403:200);

@@ -3,7 +3,7 @@
 return [
     'app' => [
         'name' => 'GroupWare Sample',
-        'version' => 'v1.5.0',
+        'version' => 'v1.6.0',
         'timezone' => 'Asia/Tokyo',
         'debug' => true,
         'url' => 'http://localhost/groupware'

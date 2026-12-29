@@ -13,8 +13,14 @@
     },
     "scripts": {
         "test": "phpunit --configuration phpunit.xml",
-        "post-install-cmd": "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php",
-        "post-update-cmd": "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php"
+        "post-install-cmd": [
+            "@php scripts/oidc_nullable.php",
+            "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php"
+        ],
+        "post-update-cmd": [
+            "@php scripts/oidc_nullable.php",
+            "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php"
+        ]
     },
     "config": {
         "platform": {

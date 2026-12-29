@@ -368,6 +368,12 @@ $router->apiGet('/organizations/tree', function () {
     return $controller->apiGetTree();
 }, true);
 
+// 組織コード重複チェックAPI
+$router->apiGet('/organizations/check-code', function ($params) {
+    $controller = new Controllers\OrganizationController();
+    return $controller->apiCheckCodeUnique($_GET);
+}, true);
+
 $router->apiGet('/organizations/:id', function ($params) {
     $controller = new Controllers\OrganizationController();
     return $controller->apiGetOne($params);
@@ -391,12 +397,6 @@ $router->apiDelete('/organizations/:id', function ($params) {
 $router->apiPost('/organizations/:id/move', function ($params, $data) {
     $controller = new Controllers\OrganizationController();
     return $controller->apiUpdateOrder($params, $data);
-}, true);
-
-// 組織コード重複チェックAPI
-$router->apiGet('/organizations/check-code', function ($params) {
-    $controller = new Controllers\OrganizationController();
-    return $controller->apiCheckCodeUnique($params);
 }, true);
 
 // 組織のユーザー一覧を取得
@@ -951,7 +951,8 @@ $router->apiPost('/settings/test-smtp', function ($params, $data) {
 
 // メール送信処理API
 $router->apiPost('/settings/process-email-queue', function ($params, $data) {
-    $controller = new Controllers\NotificationController();
+    if (!Core\Auth::getInstance()->isAdmin()) return ['error'=>'Forbidden','code'=>403];
+    new Controllers\SettingController(); // Enforce admin network restrictions as on the settings page.
     $notificationModel = new Models\Notification();
     $result = $notificationModel->processEmailQueue(20);
 
