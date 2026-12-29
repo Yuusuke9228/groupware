@@ -47,6 +47,12 @@ const assert=require('node:assert/strict');
         await click('やり直す');
         assert.equal(await board.locator('> div').count(),before+1);
         await click('元に戻す');
+        await title.click();
+        await board.locator('> div').nth(1).click({modifiers:['Shift']});
+        await click('左揃え');
+        const left=await board.locator('> div').evaluateAll(nodes=>nodes.slice(0,2).map(n=>n.style.left));
+        assert.equal(left[0],left[1]);
+        await click('元に戻す');
         const opt=await label('伝票キー').locator('option').filter({hasText:'伝票番号'}).first().getAttribute('value');
         async function place(kind,x,y,w,h) {
             await select('部品',kind);await click('＋ 配置');

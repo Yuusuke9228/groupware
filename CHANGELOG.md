@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.0
+
+- [帳票ライブラリ・サーバーPDF・予約出力・版管理](docs/releases/v1.4.0.md)
+
 ## v1.3.0
 
 - [自由配置帳票・全20項目フォーム・権限の修正](docs/releases/v1.3.0.md)

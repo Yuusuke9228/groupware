@@ -3,6 +3,9 @@
         <div class="col-12">
             <h1 class="h3 mb-2">Help Center</h1>
             <h2 id="studio-help"><a href="<?= BASE_PATH ?>/webdatabase/studio">App Studio</a></h2>
+            <p>In free layout, drag on blank paper or Shift-click blocks to select, move and align them together. Use browser printing for free-layout PDFs.</p>
+            <p>Server PDFs use the saved band report and its filters, not the temporary search. ZIP separates up to 20 documents. Owners can restore a revision as a new version.</p>
+            <p>Schedule in Tokyo time. A scheduled worker is required. Refresh status to download the latest output within seven days. Saving or restoring removes the schedule and its output.</p>
             <p>Run the query, open Form builder or Report designer, then save the app. Group documents by parent ID and identify lines by child ID. Repeated line IDs count once. Verify totals before printing. Administrators approve plugins.</p>
             <p>Start with customers. Join orders using Reverse if orders point to customers. Add lines under orders or branch from customers. Match keys to join by code. Require match drops unmatched rows. Filters apply after joins.</p>
             <p>Run, choose a view and save by name. Only admins can share. Summary uses the group and measure columns. Multiple branches can repeat amounts. Check the joined rows before totaling. CSV exports all matching detail rows.</p>

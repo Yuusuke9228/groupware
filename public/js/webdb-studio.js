@@ -80,6 +80,78 @@
         const own=+current?.owner_id===uid;
         if (create && (!current || own)) button(commands,t('保存','Save'),()=>request('save'));
         if (create && current) button(commands,t('複製保存','Save a copy'),()=>request('save',true));
+        if(current) {
+            const app=current;
+            const post=(action,extra={})=>fetch(BASE_PATH+'/webdatabase/studio',{
+                method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+                body:JSON.stringify({action,token,id:+app.id,revision:+app.revision,...extra})
+            });
+            async function perform(fn){
+                error.textContent='';
+                try{await fn();}catch(e){error.textContent=e.message;}
+            }
+            const saved=JSON.parse(app.definition).report;
+            if(saved?.columns?.length&&!saved.free){
+                if(own&&create){
+                    const area=element(commands,'details');
+                    element(area,'summary',t('予約出力','Scheduled PDF'));
+                    const help=t('日本時間・毎月は28日まで。保存し直すと予約は解除されます。結果は7日間保持。','Tokyo time. Monthly: days 1–28. Saving cancels the job. Results expire in seven days.');
+                    element(area,'small',help);
+                    const form=element(area,'div','','d-flex flex-wrap gap-2');
+                    const start=input(form,t('開始日時','Start'));start.type='datetime-local';
+                    const cadence=select(form,t('頻度','Frequency'),[['once',t('1回','Once')],['day',t('毎日','Daily')],['week',t('毎週','Weekly')],['month',t('毎月','Monthly')]],'once',()=>{});
+                    const status=element(area,'div');
+                    const update=action=>perform(async()=>{
+                        const res=await post(action,{start:start.value,cadence:cadence.value});
+                        const data=await res.json();
+                        if(!res.ok)throw Error(data.error);
+                        status.replaceChildren();
+                        const j=data.job;
+                        if(!j){status.textContent=t('予約なし','No schedule');return;}
+                        const state={ready:t('生成済','Generated'),pending:t('待機中','Waiting'),failed:t('失敗・再登録してください','Failed. Reschedule.')};
+                        status.textContent=[state[j.state],j.generated_at,j.next_run.startsWith('9999')?'':t('次回 ','Next ')+j.next_run].filter(Boolean).join(' / ');
+                        if(+j.available)button(status,t('予約PDF取得','Download scheduled PDF'),()=>perform(async()=>{
+                            const res=await post('fetchJob');
+                            if(!res.ok||!res.headers.get('Content-Type')?.includes('application/pdf'))throw Error(t('取得失敗','Download failed'));
+                            const a=document.createElement('a');a.download='scheduled-'+app.id+'.pdf';
+                            a.href=URL.createObjectURL(await res.blob());a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+                        }));
+                    });
+                    button(form,t('予約登録','Schedule'),()=>update('schedule'));
+                    button(form,t('状況更新','Refresh status'),()=>update('jobStatus'));
+                    button(form,t('予約解除','Cancel schedule'),()=>{if(confirm(t('予約と結果を削除しますか？','Remove schedule and output?')))update('cancelJob');});
+                    area.ontoggle=()=>{if(area.open)update('jobStatus');};
+                }
+                for(const kind of ['pdf','zip']){
+                    button(commands,t('保存版・全件 ','All saved rows: ')+kind.toUpperCase(),()=>perform(async()=>{
+                        const res=await post(kind);
+                        if(!res.ok) throw Error((await res.json()).error);
+                        if(!res.headers.get('Content-Type')?.includes('application/'+kind))throw Error(t('再ログインしてください','Sign in again'));
+                        const link=document.createElement('a');
+                        link.download='report-'+app.id+'.'+kind;
+                        link.href=URL.createObjectURL(await res.blob());
+                        link.click();
+                        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+                    }));
+                }
+            }
+            if(own&&create){
+                const history=element(commands,'div','','d-flex gap-2');
+                button(commands,t('版履歴','History'),()=>perform(async()=>{
+                    const res=await post('history'),payload=await res.json();
+                    if(!res.ok)throw Error(payload.error);
+                    history.replaceChildren();
+                    if(!payload.history.length){history.textContent=t('履歴なし','No previous versions');return;}
+                    const target=select(history,t('以前の版','Previous revision'),payload.history.map(h=>[h.revision,'v'+h.revision+' '+h.archived_at+' '+h.name]),0,()=>{});
+                    button(history,t('復元','Restore'),()=>perform(async()=>{
+                        if(!confirm(t('未保存の変更を破棄し、以前の版を復元しますか？','Discard unsaved changes and restore this version?')))return;
+                        const res=await post('restore',{target:+target.value});
+                        if(!res.ok)throw Error((await res.json()).error);
+                        location.assign(BASE_PATH+'/webdatabase/studio?app='+app.id);
+                    }));
+                }));
+            }
+        }
         if (own) button(commands,t('削除','Delete'),()=>{
             if (confirm(t('アプリを削除しますか？','Delete this app?'))) request('delete');
         },'outline-danger');

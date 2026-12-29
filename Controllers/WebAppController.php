@@ -110,6 +110,76 @@ final class WebAppController extends Controller
         $def = $input['definition'] ?? [];
         $name = is_string($input['name'] ?? null) ? trim($input['name']) : '';
         $shared = !empty($input['shared']);
+        if (in_array($action,['schedule','cancelJob','jobStatus','fetchJob'],true)) {
+            if (!$create || !is_int($id) || (int)($visible[$id]['owner_id']??0)!==$uid) $this->json(['error'=>'Forbidden'],403);
+            $revision=(int)$visible[$id]['revision'];
+            if (($input['revision']??0)!==$revision) $this->json(['error'=>'Conflict'],409);
+            $def=json_decode($visible[$id]['definition'],true);
+            if ($action==='cancelJob') {
+                $db->execute('DELETE FROM studio_jobs WHERE app_id=? AND revision=?',[$id,$revision]);
+                $this->json(['success'=>true]);
+            }
+            if ($action==='schedule') {
+                $cadence=$input['cadence']??null;
+                $start=$input['start']??'';
+                $zone=new \DateTimeZone('Asia/Tokyo');
+                $date=is_string($start)&&preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D',$start)?\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$start,$zone):false;
+                if (!$date || $date->format('Y-m-d\TH:i')!==$start || $date->getTimestamp()<time()-120 || $date->format('Y')>2099 ||
+                    !in_array($cadence,['once','day','week','month'],true) || ($cadence==='month'&&$date->format('j')>28)
+                    || empty($def['report']['columns']) || !empty($def['report']['free'])) {
+                    $this->json(['error'=>tr_text('開始日時を確認してください。毎月は28日までです。','Check start time. Monthly runs require day 1-28.')],422);
+                }
+                $db->execute("INSERT INTO studio_jobs(app_id,revision,cadence,next_run,locale) VALUES(?,?,?,?,?)
+                    ON DUPLICATE KEY UPDATE revision=VALUES(revision),cadence=VALUES(cadence),next_run=VALUES(next_run),locale=VALUES(locale),state='pending',result=NULL,generated_at=NULL",
+                    [$id,$revision,$cadence,$date->format('Y-m-d H:i:s'),get_locale()==='en'?'en':'ja']);
+            }
+            $job=$db->fetch('SELECT cadence,next_run,state,generated_at,result IS NOT NULL available FROM studio_jobs WHERE app_id=? AND revision=?',[$id,$revision]);
+            if ($action!=='fetchJob') $this->json(['job'=>$job]);
+            if (empty($job['available'])) $this->json(['error'=>'Not found'],404);
+            try {
+                $query->run($def['nodes']);
+            } catch (\Throwable $e) { $this->json(['error'=>'Forbidden'],403); }
+            $bytes=$db->fetch('SELECT result FROM studio_jobs WHERE app_id=? AND revision=?',[$id,$revision]);
+            if (empty($bytes['result'])) $this->json(['error'=>'Not found'],404);
+            header('Cache-Control: private, no-store');
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="scheduled-'.$id.'.pdf"');
+            echo $bytes['result'];
+            exit;
+        }
+        if (in_array($action,['pdf','zip','history','restore'],true)) {
+            if (!is_int($id) || !isset($visible[$id])) $this->json(['error'=>'Forbidden'],403);
+            $app=$visible[$id];
+            if (in_array($action,['history','restore'],true)) {
+                if (!$create || (int)$app['owner_id']!==$uid) $this->json(['error'=>'Forbidden'],403);
+                if ($action==='history') {
+                    $this->json(['history'=>$db->fetchAll('SELECT revision,name,archived_at FROM studio_revisions WHERE app_id=? ORDER BY revision DESC LIMIT 50',[$id])]);
+                }
+                $old=$db->fetch('SELECT name,definition FROM studio_revisions WHERE app_id=? AND revision=?',[$id,(int)($input['target']??0)]);
+                if (!$old) $this->json(['error'=>'Not found'],404);
+                $def=json_decode($old['definition'],true);
+                $name=$old['name'];
+                $shared=(bool)$app['shared'];
+                $action='save';
+            } else {
+                if ((int)$app['revision']!==($input['revision']??0)) $this->json(['error'=>tr_text('再読み込みしてください。','Reload the page.')],409);
+                try {
+                    $def=json_decode($app['definition'],true);
+                    $result=$query->run($def['nodes']);
+                    \Services\StudioDefinition::validate($def,$catalog,$visible);
+                    $report=new \Services\StudioPdf($def,$result['rows'],get_locale()==='en');
+                    $bytes=$action==='zip'?$report->zip():$report->pdf();
+                } catch (\Throwable $e) {
+                    error_log('Studio export: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine());
+                    $this->json(['error'=>tr_text('保存済みの表形式帳票と件数を確認してください。','Check the saved band report and output limits.')],422);
+                }
+                header('Cache-Control: private, no-store');
+                header('Content-Type: application/'.$action);
+                header('Content-Disposition: attachment; filename="report-'.$id.'.'.$action.'"');
+                echo $bytes;
+                exit;
+            }
+        }
         if (!is_int($id) || !in_array($action,['run','save','delete'],true)) $this->json(['error'=>'Invalid request'],400);
         if ($action !== 'run' && ((!$create && $action==='save') || ($shared && !$admin)
             || ($id && (int)($visible[$id]['owner_id'] ?? 0)!==$uid))) {
@@ -133,7 +203,23 @@ final class WebAppController extends Controller
                     $db->execute('INSERT INTO web_database_apps(name,definition,shared,owner_id) VALUES(?,?,?,?)',array_merge($values,[$uid]));
                     $this->json(['id'=>(int)$db->lastInsertId()]);
                 }
-                $changed = $db->query('UPDATE web_database_apps SET name=?,definition=?,shared=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=?',array_merge($values,$guard));
+                $pdo=$db->getConnection();
+                $pdo->beginTransaction();
+                try {
+                    $prior=$db->fetch('SELECT name,definition FROM web_database_apps WHERE id=? AND owner_id=? AND revision=? FOR UPDATE',$guard);
+                    if (!$prior) {
+                        $pdo->rollBack();
+                        $this->json(['error'=>tr_text('変更されています。再読み込みしてください。','Changed elsewhere. Reload first.')],409);
+                    }
+                    $db->execute('INSERT INTO studio_revisions(app_id,revision,name,definition) VALUES(?,?,?,?)',
+                        [$id,$guard[2],$prior['name'],$prior['definition']]);
+                    $changed = $db->query('UPDATE web_database_apps SET name=?,definition=?,shared=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=?',array_merge($values,$guard));
+                    $db->execute('DELETE FROM studio_jobs WHERE app_id=?',[$id]);
+                    $pdo->commit();
+                } catch (\Throwable $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    throw $e;
+                }
             }
             if (!$changed->rowCount()) $this->json(['error'=>tr_text('変更されています。再読み込みしてください。','Changed elsewhere. Reload first.')],409);
             $this->json(['id'=>$action==='delete'?0:$id]);

@@ -156,6 +156,21 @@ const types='text textarea number date datetime select radio checkbox file user 
         const read=await p.request.get(base+'/'+info.path);
         assert.equal(await read.text(),'demo attachment');
         console.log('20 fields, lookup, calculation, upload and download OK');
+        const definition={nodes:[{db,columns:[ids.text,ids.number]}],report:{title:'QA',group:'0-'+db+'-0',columns:[
+            {key:'0-'+db+'-'+ids.text,label:'Text',format:'text',band:'line'},
+            {key:'0-'+db+'-'+ids.number,label:'Count',format:'number',band:'line',sum:true}
+        ]}};
+        async function reportClient(page) {
+            const token=await page.locator('#studio-data').evaluate(n=>JSON.parse(n.textContent).token);
+            return async(action,id,code=200,params={})=>{
+                const res=await page.request.post(base+'/webdatabase/studio',{data:{action,id,token,definition,revision:1,name:'Report QA '+stamp,...params}});
+                assert.equal(res.status(),code,action+' '+id+' '+res.status());
+                return res;
+            };
+        }
+        const root=await reportClient(p);
+        const foreign=(await (await root('save',0,200,{shared:true})).json()).id;
+        try {
         for(const role of ['manager','user']) {
             const name='qa'+stamp+role;
             const uid=Number(sql("INSERT INTO users(username,password,email,first_name,last_name,display_name,role,status) SELECT '"+name+"',password,'"+name+"@example.org','demo','qa','qa','"+role+"','active' FROM users WHERE id=1;SELECT LAST_INSERT_ID();"));
@@ -165,10 +180,23 @@ const types='text textarea number date datetime select radio checkbox file user 
             await actor.goto(base+'/webdatabase/studio',{waitUntil:'domcontentloaded'});
             const token=await actor.locator('#studio-data').evaluate(n=>JSON.parse(n.textContent).token);
             assert.equal((await actor.request.post(base+'/webdatabase/studio',{data:{action:'plugins',token,approved:{}}})).status(),403);
+            const report=await reportClient(actor);
             const path='/record/'+db;
             const fields={[ids.text]:'ok',[ids.number]:'2',[ids.currency]:'5'};
             for(const grant of ['none','view','edit','admin']) {
                 if(grant!=='none')sql("REPLACE INTO web_database_permissions(database_id,target_type,target_id,permission_level) VALUES("+db+",'user',"+uid+",'"+grant+"')");
+                for(const action of ['delete','save','history','restore','jobStatus','schedule','cancelJob','fetchJob']) await report(action,foreign,403);
+                await report('pdf',foreign,grant==='none'?403:200);
+                await report('zip',foreign,grant==='none'?403:200);
+                if(grant==='none')await report('save',0,422);
+                else{
+                    const own=(await (await report('save',0)).json()).id;
+                    await report('save',own,200,{name:'Revised'});
+                    await report('restore',own,200,{revision:2,target:1});
+                    await report('pdf',own,200,{revision:3});
+                    await report('delete',own,200,{revision:3});
+                    await report('history',own,403);
+                }
                 const denied=grant==='none'?404:403;
                 await api(actor,'GET','/'+db+'/records',undefined,grant==='none'?404:200);
                 assert.equal((await actor.request.get(base+'/'+info.path)).status(),grant==='none'?404:200);
@@ -181,6 +209,7 @@ const types='text textarea number date datetime select radio checkbox file user 
                 console.log(role,grant,'CRUD OK');
             }
         }
+        } finally {await root('delete',foreign);}
     } finally {
         sql('DELETE FROM facilities WHERE id='+facility);
         if(db)sql('DELETE FROM web_databases WHERE id='+db);
