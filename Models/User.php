@@ -188,7 +188,7 @@ class User {
                         mobile_phone, 
                         status, 
                         role
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
             
             $this->db->execute($sql, [
                 $data['username'],

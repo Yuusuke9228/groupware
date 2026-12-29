@@ -21,6 +21,7 @@ class TaskController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('task', $this->auth->user());
         $this->db = Database::getInstance();
         $this->taskModel = new Task();
         $this->teamModel = new Team();
@@ -780,6 +781,7 @@ class TaskController extends Controller
      */
     public function apiCreateBoard($params, $data)
     {
+        (new \Core\FeatureGate())->enforceCreate('task', $this->auth->user());
         $userId = $this->auth->id();
 
         // リクエストデータのデバッグ
@@ -802,6 +804,14 @@ class TaskController extends Controller
             'background_color' => $data['background_color'] ?? '#f0f2f5',
             'created_by' => $userId
         ];
+
+        if (!in_array($data['owner_type'], ['user','team','organization'], true)
+            || !filter_var($data['owner_id'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]])) {
+            return ['error'=>'Invalid owner', 'code'=>400];
+        }
+        if ($data['owner_type']==='user' && (int)$data['owner_id']!==(int)$userId && !$this->auth->isAdmin()) {
+            return ['error'=>tr_text('他のユーザーの個人ボードは作成できません。','Cannot create a personal board for another user.'),'code'=>403];
+        }
 
         // 所有者タイプに応じた権限チェック
         if ($data['owner_type'] == 'team') {

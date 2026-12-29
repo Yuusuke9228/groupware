@@ -18,6 +18,17 @@ final class WebAppController extends Controller
         $create = $gate->canCreate('webdatabase', $this->auth->user());
         $query = new WebAppQuery($db->getConnection(), $uid, $admin);
         $catalog = $query->catalog();
+        if ($_SERVER['REQUEST_METHOD']==='GET') {
+            foreach ($db->fetchAll('SELECT id,database_id,options,required,relation_type FROM web_database_fields') as $field) {
+                $dbid=$field['database_id'];
+                $fid=$field['id'];
+                if (!isset($catalog[$dbid]['fields'][$fid])) continue;
+                $catalog[$dbid]['fields'][$fid] += [
+                    'options'=>json_decode((string)$field['options'],true) ?: [],
+                    'required'=>(bool)$field['required'],'multiple'=>$field['relation_type']!=='one_to_one'
+                ];
+            }
+        }
         $plugins = $installed = $scriptHashes = [];
         $setting = $db->fetch("SELECT setting_value FROM settings WHERE setting_key='studio_plugins'");
         $approved = json_decode($setting['setting_value'] ?? '{}',true) ?: [];
@@ -57,11 +68,11 @@ final class WebAppController extends Controller
                 'title'=>tr_text('アプリスタジオ','App Studio'),
                 'scriptHashes'=>$scriptHashes,
                 'studio'=>compact('token','catalog','visible','uid','admin','create','installed'),
-                'jsFiles'=>array_merge($plugins,['webdb-layout.js','webdb-studio.js'])
+                'jsFiles'=>array_merge($plugins,['vendor/bwip-js-min.js','studio-formula.js','studio-canvas.js','webdb-layout.js','webdb-studio.js'])
             ]);
             return;
         }
-        $input = $this->getRequestBody();
+        $input = $_POST ?: $this->getRequestBody();
         if (!is_array($input) || !is_string($input['token'] ?? null) || !hash_equals($token,$input['token'])) {
             $this->json(['error'=>tr_text('再読み込みしてください。','Reload the page.')],403);
         }
@@ -79,14 +90,14 @@ final class WebAppController extends Controller
             $this->json(['success'=>true]);
         }
         if (($input['action'] ?? '') === 'record') {
-            $root = $input['db'] ?? null;
-            $fields = $input['fields'] ?? null;
-            if (!$create || !is_int($root) || !isset($catalog[$root]) || !is_array($fields) || !$fields) {
-                $this->json(['error'=>'Forbidden'],403);
-            }
+            $root = filter_var($input['db']??null,FILTER_VALIDATE_INT);
+            $fields = $input['fields'] ?? [];
+            if (!$create || !isset($catalog[$root]) || !is_array($fields)) $this->json(['error'=>'Forbidden'],403);
             foreach ($fields as $key=>$value) {
-                if (!is_string($value) || !in_array($catalog[$root]['fields'][$key]['type'] ?? '',
-                    ['text','textarea','number','currency','percent','date','email','url','phone'],true)) {
+                $type=$catalog[$root]['fields'][$key]['type']??null;
+                if (!$type || in_array($type,['calc','lookup','auto_number','file'],true)
+                    || (!is_string($value) && !(is_array($value) && array_is_list($value)
+                    && in_array($type,['checkbox','relation'],true) && count(array_filter($value,'is_string'))===count($value)))) {
                     $this->json(['error'=>'Invalid field'],422);
                 }
             }
@@ -115,7 +126,7 @@ final class WebAppController extends Controller
                 }
                 $result = $query->run($def['nodes']);
                 if ($action==='run') $this->json($result);
-                \Services\StudioDefinition::validate($def,$catalog);
+                \Services\StudioDefinition::validate($def,$catalog,$visible);
                 if ($name==='' || mb_strlen($name)>100) throw new \InvalidArgumentException();
                 $values = [$name,json_encode($def),(int)$shared];
                 if (!$id) {

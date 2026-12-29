@@ -3,6 +3,7 @@
     <h4 class="mb-3"><i class="fas fa-plus me-2"></i>施設を予約する</h4>
 
     <form method="post" action="<?= BASE_PATH ?>/facility/store" class="no-ajax">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->generateCsrfToken(),ENT_QUOTES) ?>">
         <div class="card mb-3">
             <div class="card-body">
                 <div class="mb-3">

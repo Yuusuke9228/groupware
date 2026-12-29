@@ -797,8 +797,9 @@ class WebDatabaseController extends Controller
         $data['database_id'] = $databaseId;
         $fieldValues = isset($data['fields']) && is_array($data['fields']) ? $data['fields'] : (isset($_POST['fields']) && is_array($_POST['fields']) ? $_POST['fields'] : []);
         $childTablePayload = $this->extractChildTablePayload($data);
+        unset($data['files']);
         if (isset($_FILES) && !empty($_FILES)) {
-            $data['files'] = $this->processRecordFiles($_FILES);
+            $data['files'] = $this->processRecordFiles($_FILES, $databaseId);
         }
         $fileValues = isset($data['files']) && is_array($data['files']) ? $data['files'] : [];
         $fields = $this->fieldModel->getByDatabaseId($databaseId);
@@ -861,8 +862,9 @@ class WebDatabaseController extends Controller
         $data['updater_id'] = $this->auth->id();
         $fieldValues = isset($data['fields']) && is_array($data['fields']) ? $data['fields'] : (isset($_POST['fields']) && is_array($_POST['fields']) ? $_POST['fields'] : []);
         $childTablePayload = $this->extractChildTablePayload($data);
+        unset($data['files']);
         if (isset($_FILES) && !empty($_FILES)) {
-            $data['files'] = $this->processRecordFiles($_FILES);
+            $data['files'] = $this->processRecordFiles($_FILES, $databaseId);
         }
         $fileValues = isset($data['files']) && is_array($data['files']) ? $data['files'] : [];
         $fields = $this->fieldModel->getByDatabaseId($databaseId);
@@ -1440,92 +1442,67 @@ class WebDatabaseController extends Controller
     /**
      * レコードファイルの処理
      */
-    private function processRecordFiles($files)
+    public function attachment($params)
     {
-        $processedFiles = [];
-        $uploadDir = realpath(__DIR__ . '/../public/uploads/webdatabase/');
-
-        if (!file_exists($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
-
-        foreach ($files as $fieldId => $fileInfo) {
-            // フィールドIDの形式をチェック（数値かどうか）
-            if (!is_numeric($fieldId)) {
-                continue;
-            }
-
-            if (is_string($fileInfo['name'])) {
-                // 単一ファイル
-                $fileName = $fileInfo['name'];
-                $tmpName = $fileInfo['tmp_name'];
-                $fileSize = $fileInfo['size'];
-                $fileType = $fileInfo['type'];
-                $fileError = $fileInfo['error'];
-
-                if (!empty($fileName) && $fileError === 0 && is_uploaded_file($tmpName)) {
-                    $safeName = $this->sanitizeFileName($fileName);
-                    $uniqueName = uniqid() . '_' . $safeName;
-                    $filePath = $uploadDir . '/' . $uniqueName;
-
-                    if (move_uploaded_file($tmpName, $filePath)) {
-                        $processedFiles[$fieldId] = [
-                            'name' => $fileName,
-                            'path' => 'uploads/webdatabase/' . $uniqueName,
-                            'size' => $fileSize,
-                            'type' => $fileType
-                        ];
-                    }
-                }
-            } elseif (is_array($fileInfo['name'])) {
-                // 複数ファイル
-                $processedFiles[$fieldId] = [];
-
-                for ($i = 0; $i < count($fileInfo['name']); $i++) {
-                    $fileName = $fileInfo['name'][$i];
-                    $tmpName = $fileInfo['tmp_name'][$i];
-                    $fileSize = $fileInfo['size'][$i];
-                    $fileType = $fileInfo['type'][$i];
-                    $fileError = $fileInfo['error'][$i];
-
-                    if (!empty($fileName) && $fileError === 0 && is_uploaded_file($tmpName)) {
-                        $safeName = $this->sanitizeFileName($fileName);
-                        $uniqueName = uniqid() . '_' . $safeName;
-                        $filePath = $uploadDir . '/' . $uniqueName;
-
-                        if (move_uploaded_file($tmpName, $filePath)) {
-                            $processedFiles[$fieldId][] = [
-                                'name' => $fileName,
-                                'path' => 'uploads/webdatabase/' . $uniqueName,
-                                'size' => $fileSize,
-                                'type' => $fileType
-                            ];
-                        }
-                    }
-                }
+        $this->requireDatabase($params['id']);
+        $rid=(int)$params['record_id'];
+        $fid=(int)$params['field'];
+        $key=$params['key'];
+        $row=$this->db->fetch("SELECT d.file_info FROM web_database_record_data d
+            JOIN web_database_records r ON r.id=d.record_id
+            WHERE r.database_id=? AND r.id=? AND d.field_id=?",[$params['id'],$rid,$fid]);
+        $info=json_decode($row['file_info']??'[]',true);
+        if (isset($info['path'])) $info=[$info];
+        if (preg_match('/^[a-f0-9]{48}[.][a-z]+$/D',$key)) {
+            foreach ((array)$info as $file) {
+                if (basename($file['path']??'')!==$key) continue;
+                $path=__DIR__.'/../uploads/webdatabase/'.$key;
+                if (!is_file($path)) break;
+                header('Content-Type: application/octet-stream');
+                header('Content-Disposition: attachment; filename*=UTF-8'.chr(39).chr(39).rawurlencode($file['name']));
+                header('Cache-Control: no-store');
+                header('X-Content-Type-Options: nosniff');
+                readfile($path);
+                exit;
             }
         }
-
-        return $processedFiles;
+        $this->json(['error'=>'Not found'],404);
     }
 
-    /**
-     * ファイル名をサニタイズ
-     */
-    private function sanitizeFileName($filename)
+    private function processRecordFiles($files, $databaseId)
     {
-        $pathInfo = pathinfo($filename);
-        $extension = isset($pathInfo['extension']) ? '.' . $pathInfo['extension'] : '';
-        $basename = $pathInfo['filename'];
-
-        // 非ASCII文字を維持しながら危険な文字を除去
-        $basename = preg_replace('/[^\p{L}\p{N}_.-]/u', '_', $basename);
-
-        if (empty($basename)) {
-            $basename = 'file';
+        $dir = __DIR__.'/../uploads/webdatabase';
+        $allowed = ['png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','gif'=>'image/gif',
+            'pdf'=>'application/pdf','txt'=>'text/plain','csv'=>'text/plain','doc'=>'application/msword',
+            'xls'=>'application/vnd.ms-excel','xlsx'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'docx'=>'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'pptx'=>'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+        $types=array_column($this->fieldModel->getByDatabaseId($databaseId),'type','id');
+        $pending=$out=[];
+        $finfo=new \finfo(FILEINFO_MIME_TYPE);
+        foreach ($files as $id=>$file) {
+            foreach ((array)$file['name'] as $i=>$name) {
+                $get=static fn($k)=>is_array($file[$k])?($file[$k][$i]??null):$file[$k];
+                if ($get('error')===UPLOAD_ERR_NO_FILE) continue;
+                $ext=is_string($name)?strtolower(pathinfo($name,PATHINFO_EXTENSION)):'';
+                $tmp=$get('tmp_name');
+                if (($types[$id]??null)!=='file'||!isset($allowed[$ext])||$get('error')!==UPLOAD_ERR_OK||
+                    !is_string($tmp)||!is_uploaded_file($tmp)||filesize($tmp)>10485760||
+                    $finfo->file($tmp)!==$allowed[$ext]) {
+                    $this->json(['error'=>tr_text('添付ファイルの形式・容量を確認してください。','Check file type and size.')],422);
+                }
+                $pending[]=[$id,is_array($file['name']),$tmp,basename($name),$ext];
+            }
         }
-
-        return $basename . $extension;
+        if (!is_dir($dir) && !mkdir($dir,0755,true) && !is_dir($dir)) throw new \RuntimeException('Upload directory unavailable');
+        foreach ($pending as [$id,$multiple,$tmp,$name,$ext]) {
+            $key=bin2hex(random_bytes(24)).'.'.$ext;
+            $info=['name'=>$name,'path'=>'webdatabase/attachment/'.$databaseId.'/{record}/'.$id.'/'.$key,'size'=>filesize($tmp),'type'=>$allowed[$ext]];
+            if (!move_uploaded_file($tmp,$dir.'/'.$key)) throw new \RuntimeException('Upload failed');
+            if ($multiple) $out[$id][]=$info;
+            else $out[$id]=$info;
+        }
+        return $out;
     }
 
     private function getFormLayoutForDatabase($databaseId, array $fields)
@@ -1857,7 +1834,7 @@ class WebDatabaseController extends Controller
     private function validateRecordInput(
         $databaseId,
         array $fields,
-        array $fieldValues,
+        array &$fieldValues,
         array $fileValues,
         $recordId = 0,
         array $existingValues = []
@@ -1880,6 +1857,20 @@ class WebDatabaseController extends Controller
             return !empty($dup);
         };
 
+        try {
+            \Services\RecordFormula::apply($fields,$fieldValues);
+        } catch (\InvalidArgumentException $e) {
+            return ['formula'=>tr_text('計算式や入力値を確認してください。','Check formulas and field values.')];
+        }
+        foreach ($fields as $f) {
+            $id=$f['id'];
+            if (in_array($f['type'],['auto_number','lookup'],true)) unset($fieldValues[$id]);
+            if (!in_array($f['type'],['user','organization'],true) || ($fieldValues[$id]??'')==='') continue;
+            $table=$f['type']==='user'?'users':'organizations';
+            if (!ctype_digit((string)$fieldValues[$id]) || !$this->db->fetch("SELECT id FROM $table WHERE id=?",[$fieldValues[$id]])) {
+                return ['fields.'.$id=>tr_text('選択先がありません。','Selection not found.')];
+            }
+        }
         $errors = WebDatabaseValidationService::validateRecordFields(
             $fields,
             $fieldValues,
@@ -1982,7 +1973,13 @@ class WebDatabaseController extends Controller
 
             if ($type === 'file') {
                 if (array_key_exists($fieldId, $fileValues)) {
-                    $this->recordModel->saveFieldData((int)$recordId, (int)$fieldId, '', $fileValues[$fieldId]);
+                    $info=$fileValues[$fieldId];
+                    array_walk_recursive($info,static function (&$value,$k) use ($recordId) {
+                        if ($k==='path') $value=str_replace('{record}',(string)$recordId,$value);
+                    });
+                    if ($this->recordModel->saveFieldData((int)$recordId,(int)$fieldId,'',$info)===false) {
+                        throw new \RuntimeException('File metadata write failed');
+                    }
                 }
                 continue;
             }

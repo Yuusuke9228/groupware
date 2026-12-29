@@ -25,6 +25,7 @@ class WebDatabaseValidationService
             $existing = $existingValues[$fieldId] ?? null;
             $errorKey = 'fields.' . $fieldId;
 
+            if (in_array($type,['auto_number','lookup'],true)) continue;
             if ($required && self::isEmptyValue($type, $value, $fileValues[$fieldId] ?? null, $existing)) {
                 $errors[$errorKey] = '必須項目です';
                 continue;
@@ -57,7 +58,7 @@ class WebDatabaseValidationService
                     break;
 
                 case 'url':
-                    if (!filter_var((string)$value, FILTER_VALIDATE_URL)) {
+                    if (!filter_var((string)$value, FILTER_VALIDATE_URL) || !in_array(strtolower(parse_url((string)$value,PHP_URL_SCHEME)),['http','https'],true)) {
                         $errors[$errorKey] = 'URL形式が正しくありません';
                     }
                     break;
@@ -186,7 +187,7 @@ class WebDatabaseValidationService
             return true;
         }
         foreach ($options as $option) {
-            if ((string)($option['value'] ?? '') === $value) {
+            if ((string)(is_array($option)?($option['value']??''):$option) === $value) {
                 return true;
             }
         }

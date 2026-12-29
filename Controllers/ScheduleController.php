@@ -25,6 +25,7 @@ class ScheduleController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('schedule', $this->auth->user());
 
         $this->db = Database::getInstance();
         // $this->auth = Auth::getInstance(); は削除（親クラスで設定済み）
@@ -649,6 +650,7 @@ class ScheduleController extends Controller
     // API: スケジュール新規作成
     public function apiCreate($params, $data)
     {
+        (new \Core\FeatureGate())->enforceCreate('schedule', $this->auth->user());
         $data = $this->normalizeScheduleData($data);
         $facilityInputProvided = array_key_exists('facility_ids', $data);
         $facilityIds = $facilityInputProvided ? $this->normalizeIdList($data['facility_ids']) : [];

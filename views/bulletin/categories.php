@@ -77,6 +77,7 @@
                                                 <?php if ($cat['post_count'] == 0): ?>
                                                     <form method="post" action="<?php echo BASE_PATH; ?>/bulletin/categories/<?php echo $cat['id']; ?>/delete"
                                                           class="d-inline no-ajax" onsubmit="return confirm('このカテゴリを削除しますか？');">
+                                                              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
                                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="削除">
                                                             <i class="fas fa-trash"></i>
                                                         </button>
@@ -84,6 +85,7 @@
                                                 <?php else: ?>
                                                     <form method="post" action="<?php echo BASE_PATH; ?>/bulletin/categories/<?php echo $cat['id']; ?>/delete"
                                                           class="d-inline no-ajax" onsubmit="return confirm('このカテゴリを削除しますか？投稿はカテゴリなしになります。');">
+                                                              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
                                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="削除">
                                                             <i class="fas fa-trash"></i>
                                                         </button>

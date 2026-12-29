@@ -1,0 +1,192 @@
+// Disposable fixture only. Uses the isolated MariaDB socket; never point at a shared server.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const sql=q=>execFileSync('mariadb',['--no-defaults','-S','/tmp/gw-evolve-db/mysql.sock','-BNr','g_session','-e',q],{encoding:'utf8'}).trim();
+const base='http://127.0.0.1:18941';
+const types='text textarea number date datetime select radio checkbox file user organization relation lookup calc url email phone currency percent auto_number'.split(' ');
+(async()=>{
+    const browser=await chromium.launch({channel:'chrome',headless:false});
+    const stamp=Date.now();
+    const users=[];
+    const login=async name=>{
+        const p=await browser.newPage();
+        p.setDefaultTimeout(8000);
+        await p.goto(base+'/login',{waitUntil:'domcontentloaded'});
+        await p.fill('#username',name);
+        await p.fill('#password',process.env.STUDIO_TEST_PASSWORD);
+        await p.click('button[type=submit]');
+        await p.waitForURL(base+'/',{waitUntil:'commit'});
+        return p;
+    };
+    const api=async(p,method,path,data,code=200)=>{
+        const res=await p.request.fetch(base+'/api/webdatabase'+path,{method,data,headers:{Accept:'application/json'}});
+        assert.equal(res.status(),code,method+' '+path+' got '+res.status()+' '+(await res.text()).slice(0,160));
+        if(code!==200)return;
+        const result=await res.json();
+        assert.ok(result.success,result.error);return result.data;
+    };
+    const facility=Number(sql("INSERT INTO facilities(name,created_at) VALUES ('QA"+stamp+"',NOW()); SELECT LAST_INSERT_ID();"));
+    let template;
+    async function exercise(page,role,uid) {
+        const request=async(method,path,data,deny=false)=>{
+            const response=await page.request.fetch(base+'/api/'+path,{method,data,headers:{Accept:'application/json'}});
+            const obj=await response.json();
+            if(deny) {assert.equal(response.status(),403,path);return;}
+            assert.equal(obj.success,true,role+' '+method+' '+path+' '+JSON.stringify(obj.error||obj.validation));
+            return obj.data;
+        };
+        const name='QA'+stamp+role;
+        for(const [path,body] of [
+            ['organizations',{name,code:name}],
+            ['users',{username:name,email:name+'@example.invalid',first_name:'QA',last_name:'Test',display_name:name,password:'Qa!0'+require('node:crypto').randomUUID()}]
+        ]) {
+            if(role!=='admin'){
+                await request('POST',path,body,true);
+                await request('POST',path+'/1',{name},true);
+                await request('DELETE',path+'/1',undefined,true);
+                continue;
+            }
+            const id=Number((await request('POST',path,body)).id);
+            await request('GET',path+'/'+id);
+            await request('POST',path+'/'+id,path==='users'?{display_name:'QA revised'}:{name:'QA revised',code:name});
+            await request('DELETE',path+'/'+id);
+        }
+        if(role!=='admin')await request('POST','task/boards',{name,owner_type:'user',owner_id:1},true);
+        for(const [path,body] of [
+            ['task/boards',{name,owner_type:'user',owner_id:uid}],
+            ['schedule',{title:name,start_time:'2031-01-07 08:00:00',end_time:'2031-01-07 09:00:00'}],
+            ['daily-report',{title:name,content:'QA',status:'draft',report_date:'2031-01-07'}]
+        ]){
+            const id=Number((await request('POST',path,body)).id);
+            assert.ok(id);
+            if(path==='daily-report')assert.equal((await page.request.get(base+'/daily-report/view/'+id)).status(),200);
+            else await request('GET',path+'/'+id+(path==='task/boards'?'/summary':''));
+            await request('POST',path+'/'+id,{...body,[path==='task/boards'?'name':'title']:name+' revised'});
+            await request('DELETE',path+'/'+id);
+        }
+        if(role==='admin') template=(await request('POST','workflow/templates',{name,status:'active',description:'QA'})).id;
+        else await request('POST','workflow/templates',{name},true);
+        const wf={title:name,template_id:template,status:'draft',form_data:{}};
+        const req=await request('POST','workflow/requests',wf);
+        await request('GET','workflow/requests/'+req.id);
+        await request('POST','workflow/requests/'+req.id,{...wf,title:name+' updated'});
+        await request('DELETE','workflow/requests/'+req.id);
+        assert.equal(sql('SELECT status FROM workflow_requests WHERE id='+Number(req.id)),'cancelled');
+        const msg=await request('POST','messages/send',{subject:name,body:'本文',recipients:[uid]});
+        await request('POST','messages/'+msg.id+'/read',{});
+        await request('POST','messages/'+msg.id+'/star',{});
+        await request('DELETE','messages/'+msg.id);
+        const post=async(source,path,form)=>{
+            await page.goto(base+source,{waitUntil:'domcontentloaded'});
+            const csrf_token=await page.locator('[name=csrf_token]').first().inputValue();
+            const response=await page.request.post(base+path,{form:{...form,csrf_token},maxRedirects:0});
+            assert.equal(response.status(),302,path);
+        };
+        await post('/bulletin/create','/bulletin',{title:name,body:'QA',category_id:''});
+        const bid=Number(sql("SELECT id FROM bulletin_posts WHERE title='"+name+"'"));
+        assert.ok(bid);
+        await post('/bulletin/'+bid+'/edit','/bulletin/'+bid+'/update',{title:name+'new',body:'QA',category_id:''});
+        assert.equal(sql('SELECT title FROM bulletin_posts WHERE id='+bid),name+'new');
+        assert.equal((await page.request.post(base+'/bulletin/'+bid+'/delete',{form:{}})).status(),403);
+        await post('/bulletin/'+bid,'/bulletin/'+bid+'/comment',{body:'comment'});
+        assert.equal(sql('SELECT count(*) FROM bulletin_comments WHERE post_id='+bid),'1');
+        await post('/bulletin/'+bid,'/bulletin/'+bid+'/delete',{});
+        assert.equal(sql('SELECT count(*) FROM bulletin_posts WHERE id='+bid),'0');
+        await post('/files/folder/create','/files/folder',{name});
+        const folder=Number(sql("SELECT id FROM file_folders WHERE name='"+name+"'"));
+        assert.ok(folder);
+        await post('/files/folder/create','/files/folder/'+folder+'/update',{name:name+'new'});
+        assert.equal(sql('SELECT name FROM file_folders WHERE id='+folder),name+'new');
+        await post('/files/folder/create','/files/folder/'+folder+'/delete',{});
+        assert.equal(sql('SELECT count(*) FROM file_folders WHERE id='+folder),'0');
+        await post('/address-book/create','/address-book/store',{name});
+        const contact=Number(sql("SELECT id FROM address_book WHERE name='"+name+"'"));
+        assert.ok(contact);
+        await post('/address-book/edit/'+contact,'/address-book/update/'+contact,{name:name+'new'});
+        assert.equal(sql('SELECT name FROM address_book WHERE id='+contact),name+'new');
+        await post('/address-book','/address-book/delete/'+contact,{});
+        assert.equal(sql('SELECT count(*) FROM address_book WHERE id='+contact),'0');
+        await post('/facility/create','/facility/store',{facility_id:facility,title:name,start_time:'2031-01-05T10:00',end_time:'2031-01-05T11:00'});
+        const booking=Number(sql("SELECT id FROM facility_reservations WHERE title='"+name+"'"));
+        assert.ok(booking);
+        await post('/facility/create','/facility/delete/'+booking,{});
+        assert.equal(sql('SELECT count(*) FROM facility_reservations WHERE id='+booking),'0');
+        console.log(role,'contacts and facilities OK');
+        console.log(role,'workflow messages bulletin folders OK');
+        console.log(role,'users organizations schedule task daily-report OK');
+    }
+    let db;
+    try {
+        const p=await login('admin');
+        await exercise(p,'admin',1);
+        db=Number((await api(p,'POST','',{name:'E2E '+stamp,is_public:0})).id);
+        const ids={};
+        for(const type of types) {
+            const data={database_id:db,name:type,type};
+            if(['select','radio','checkbox'].includes(type))data.options=JSON.stringify([{label:'Alpha',value:'A'},{label:'Beta',value:'B'}]);
+            if(type==='relation')Object.assign(data,{relation_database_id:1,relation_field_id:1,relation_type:'one_to_one'});
+            if(type==='lookup')Object.assign(data,{lookup_relation_field_id:ids.relation,lookup_target_field_id:1});
+            if(type==='calc')data.calc_formula='{number}*{currency}';
+            ids[type]=Number((await api(p,'POST','/'+db+'/fields',data)).id);
+        }
+        await p.goto(base+'/webdatabase/studio?lang=ja',{waitUntil:'domcontentloaded'});
+        await p.getByLabel('データベース',{exact:true}).selectOption(String(db));
+        const click=name=>p.getByRole('button',{name,exact:true}).click();
+        await click('実行');
+        await p.locator('#layout-panel summary').first().click();
+        for(const type of types)await click('＋ '+type);
+        const field=k=>p.locator('#studio-'+ids[k]);
+        for(const [k,v] of Object.entries({text:'sample',textarea:'本文',number:'3',date:'2026-01-01',datetime:'2026-01-01T10:00',url:'https://example.org',email:'qa@example.org',phone:'0123',currency:'100',percent:'5'}))await field(k).fill(v);
+        for(const k of ['select','user','organization','relation'])await field(k).selectOption(k==='select'?'A':'1');
+        for(const k of ['radio','checkbox'])await p.locator('#layout-panel input[type='+k+'][value=A]').check();
+        const file=async name=>field('file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('demo attachment')});
+        const save=()=>Promise.all([p.waitForResponse(r=>r.url().endsWith('/studio')&&r.request().method()==='POST'),click('新規登録')]).then(a=>a[0]);
+        await file('bad.php');assert.equal((await save()).status(),422);
+        await file('demo.txt');
+        const saved=await (await save()).json();
+        assert.ok(saved.success,JSON.stringify(saved));
+        const rid=Number(saved.data.id);
+        const cells=Object.fromEntries(sql('SELECT field_id,value FROM web_database_record_data WHERE record_id='+rid).split('\n').map(s=>s.split('\t')));
+        assert.equal(Object.keys(cells).length,20);
+        assert.equal(cells[ids.lookup],'青空商事');
+        assert.equal(cells[ids.calc],'300');
+        assert.match(cells[ids.auto_number],/^R\d+$/);
+        const info=JSON.parse(sql('SELECT file_info FROM web_database_record_data WHERE record_id='+rid+' AND field_id='+ids.file));
+        const read=await p.request.get(base+'/'+info.path);
+        assert.equal(await read.text(),'demo attachment');
+        console.log('20 fields, lookup, calculation, upload and download OK');
+        for(const role of ['manager','user']) {
+            const name='qa'+stamp+role;
+            const uid=Number(sql("INSERT INTO users(username,password,email,first_name,last_name,display_name,role,status) SELECT '"+name+"',password,'"+name+"@example.org','demo','qa','qa','"+role+"','active' FROM users WHERE id=1;SELECT LAST_INSERT_ID();"));
+            users.push(uid);
+            const actor=await login(name);
+            await exercise(actor,role,uid);
+            await actor.goto(base+'/webdatabase/studio',{waitUntil:'domcontentloaded'});
+            const token=await actor.locator('#studio-data').evaluate(n=>JSON.parse(n.textContent).token);
+            assert.equal((await actor.request.post(base+'/webdatabase/studio',{data:{action:'plugins',token,approved:{}}})).status(),403);
+            const path='/record/'+db;
+            const fields={[ids.text]:'ok',[ids.number]:'2',[ids.currency]:'5'};
+            for(const grant of ['none','view','edit','admin']) {
+                if(grant!=='none')sql("REPLACE INTO web_database_permissions(database_id,target_type,target_id,permission_level) VALUES("+db+",'user',"+uid+",'"+grant+"')");
+                const denied=grant==='none'?404:403;
+                await api(actor,'GET','/'+db+'/records',undefined,grant==='none'?404:200);
+                assert.equal((await actor.request.get(base+'/'+info.path)).status(),grant==='none'?404:200);
+                const allowed=['edit','admin'].includes(grant);
+                const id=allowed?(await api(actor,'POST',path,{fields})).id:rid;
+                if(!allowed)await api(actor,'POST',path,{fields},denied);
+                await api(actor,'POST',path+'/'+id,{fields},allowed?200:denied);
+                await api(actor,'DELETE',path+'/'+id,undefined,allowed?200:denied);
+                await api(actor,'POST','/'+db,{name:'QA '+stamp},grant==='admin'?200:denied);
+                console.log(role,grant,'CRUD OK');
+            }
+        }
+    } finally {
+        sql('DELETE FROM facilities WHERE id='+facility);
+        if(db)sql('DELETE FROM web_databases WHERE id='+db);
+        if(template)sql('DELETE FROM workflow_requests WHERE template_id='+Number(template)+'; DELETE FROM workflow_templates WHERE id='+Number(template));
+        sql("DELETE FROM messages WHERE subject LIKE 'QA"+stamp+"%'");
+        if(users.length)sql('DELETE FROM users WHERE id IN ('+users.join(',')+')');
+        await browser.close();
+    }
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -38,6 +38,7 @@ install.lock
 # Uploads (keep directory structure, ignore contents)
 # ===========================================
 /uploads/files/*
+/uploads/webdatabase/
 !/uploads/files/.gitkeep
 /public/uploads/*
 !/public/uploads/.gitkeep

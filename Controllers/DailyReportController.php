@@ -25,6 +25,7 @@ class DailyReportController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('daily_report', $this->auth->user());
         $this->db = Database::getInstance();
         $this->reportModel = new DailyReport();
         $this->scheduleModel = new Schedule();
@@ -572,6 +573,7 @@ class DailyReportController extends Controller
      */
     public function apiCreate($params, $data)
     {
+        (new \Core\FeatureGate())->enforceCreate('daily_report', $this->auth->user());
         $userId = $this->auth->id();
         $data = $this->resolveApiPayload($data);
         $uploadedFiles = $this->processReportAttachments($_FILES['attachments'] ?? null);

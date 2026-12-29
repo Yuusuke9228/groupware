@@ -1,4 +1,4 @@
-window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,installed,token,create}) => {
+window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,installed,token,create,visible}) => {
     const panel=byId('layout-panel');
     const row=p=>el(p,'div','','d-flex flex-wrap gap-2 align-items-center mb-2');
     function section(parent,title,open=false) {
@@ -57,8 +57,16 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
     function formBuilder(db,fields,refresh) {
         const box=section(panel,t('フォームビルダー','Form builder'));
         if (layout.db!==db) layout={db,items:[]};
-        const supported=['text','textarea','number','currency','percent','date','email','url','phone'];
-        const available=Object.entries(fields).filter(([,f])=>supported.includes(f.type));
+        const available=Object.entries(fields).filter(([,f])=>f.type);
+        const cache=new Map();
+        async function choices(field,f) {
+            const url=f.type==='user'?'/active-users':f.type==='organization'?'/organizations?limit=1000':'/webdatabase/relation-targets/'+f.target;
+            if(f.type==='relation'&&!f.target) throw Error(t('関連先を確認してください','Check relation access'));
+            if(!cache.has(url)) cache.set(url,fetch(BASE_PATH+'/api'+url).then(r=>r.json()));
+            const res=await cache.get(url);
+            if(!res.success) throw Error(res.error||url);
+            for(const a of res.data.organizations||res.data) field.add(new Option(a.title||a.display_name||a.name||String(a.id),a.id));
+        }
         const items=layout.items=layout.items.filter(x=>x.heading||available.some(([id])=>id===x.id));
         const editor=el(box,'div');
         const form=el(box,'form','','row g-3 border-top mt-3');
@@ -68,12 +76,39 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
             form.replaceChildren();
             for(const item of items) {
                 if(item.heading) {el(form,'h5',item.label,'col-12');continue;}
-                const cell=el(form,'label',item.label||fields[item.id].name,'col-md-'+item.width);
-                const type=fields[item.id].type;
-                const field=el(cell,type==='textarea'?'textarea':'input','','form-control mt-1');
-                field.name=item.id;
-                field.required=item.required;
-                if(type!=='textarea') field.type=({currency:'number',percent:'number',phone:'tel'})[type]||type;
+                const f=fields[item.id],type=f.type;
+                const cell=el(form,'div','','col-md-'+item.width);
+                const required=item.required||f.required;
+                const caption=el(cell,'label',(item.label||f.name)+(required?' *':''),'form-label');
+                caption.htmlFor='studio-'+item.id;
+                const key='fields['+item.id+']';
+                const options=Array.isArray(f.options)?f.options.map(o=>typeof o==='object'?o:{value:o,label:o}):[];
+                if(['auto_number','lookup','calc'].includes(type)) {
+                    el(cell,'output',t('登録時に自動設定','Assigned on save'),'form-control bg-light');continue;
+                }
+                if(['checkbox','radio'].includes(type)) {
+                    const controls=options.map(o=>{
+                        const wrap=el(cell,'label','','me-3');
+                        const c=el(wrap,'input','','form-check-input me-1');
+                        c.type=type;c.name=key+(type==='checkbox'?'[]':'');c.value=o.value;
+                        wrap.append(String(o.label??o.value));return c;
+                    });
+                    const check=()=>controls.forEach((c,i)=>c.required=required&&i===0&&!controls.some(v=>v.checked));
+                    controls.forEach(c=>c.onchange=check);check();continue;
+                }
+                const list=['select','user','organization','relation'].includes(type);
+                const field=el(cell,list?'select':type==='textarea'?'textarea':'input','','form-control mt-1');
+                field.id=caption.htmlFor;field.name=key;field.required=required;
+                if(list) {
+                    field.multiple=type==='relation'&&!!f.multiple;
+                    if(field.multiple) field.name+='[]';
+                    else field.add(new Option('',''));
+                    if(type==='select') options.forEach(o=>field.add(new Option(o.label??o.value,o.value)));
+                    else choices(field,f).catch(e=>status.textContent=e.message);
+                    continue;
+                }
+                if(type!=='textarea') field.type=({currency:'number',percent:'number',phone:'tel',datetime:'datetime-local'})[type]||type;
+                if(type==='file'){field.name=item.id;continue;}
                 if(field.type==='number') field.step='any';
                 field.value=values.get(item.id)||'';
                 field.oninput=()=>values.set(item.id,field.value);
@@ -85,8 +120,9 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
             const submit=form.querySelector('button');
             submit.disabled=true;
             try {
-                const res=await fetch(BASE_PATH+'/webdatabase/studio',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-                    body:JSON.stringify({token,action:'record',db,fields:Object.fromEntries(new FormData(form))})});
+                const body=new FormData(form);
+                body.set('token',token);body.set('action','record');body.set('db',db);
+                const res=await fetch(BASE_PATH+'/webdatabase/studio',{method:'POST',headers:{'Accept':'application/json'},body});
                 const result=await res.json();
                 if(!result.success) throw Error([result.error,...Object.values(result.validation||{})].join(' '));
                 values.clear();
@@ -138,8 +174,10 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
         editable(bar,t('表題','Title'),r,'title',()=>preview());
         editable(bar,t('発行者','Issuer'),r,'issuer',()=>preview());
         editable(bar,t('備考','Notes'),r,'notes',()=>preview());
-        select(bar,t('用紙','Paper'),[['portrait','A4 '+t('縦','portrait')],['landscape','A4 '+t('横','landscape')]],r.paper,v=>{r.paper=v;preview();});
+        select(bar,t('用紙サイズ','Sheet size'),['A3','A4','A5','B4','B5','postcard','receipt'].map(m=>[m,m==='postcard'?t('はがき','Postcard'):m==='receipt'?t('レシート','Receipt'):m]),r.media||'A4',v=>{r.media=v;canvas.paint();preview();});
+        select(bar,t('用紙','Paper'),[['portrait',t('縦','portrait')],['landscape',t('横','landscape')]],r.paper,v=>{r.paper=v;canvas.paint();preview();});
         select(bar,t('明細数 / ページ','Rows per page'),[10,15,20,30].map(n=>[n,n+' '+t('行','rows')]),r.limit||20,v=>{r.limit=+v;preview();});
+        const canvas=window.studioCanvas({visible,token,box,r,cols,options,filtered,t,row,el,button,select,input,checkbox,preview:()=>preview()});
         const editor=el(box,'div');
         const actions=row(box);
         const print=button(actions,t('印刷・PDF保存','Print / Save PDF'),()=>window.print(),'primary');
@@ -177,7 +215,8 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
             notice.textContent='';
             const wide=r.paper==='landscape';
             style.textContent='.studio-sheet{background:white;color:#15283b;margin:12px auto;padding:24px;max-width:'+(wide?1050:740)+'px;overflow-wrap:anywhere}.studio-sheet td,.studio-sheet th{padding:6px;border-bottom:1px solid #abc}.studio-sheet tr{break-inside:avoid}';
-            if(!r.columns.length) return;
+            editor.hidden=!!r.free;
+            if(!r.free&&!r.columns.length) return;
             const lines=r.columns.filter(c=>c.band==='line');
             const bands=r.columns.filter(c=>c.band!=='line');
             const fail=()=>{throw Error(missing);};
@@ -191,8 +230,9 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
                 return new Intl.NumberFormat(t('ja-JP','en-US'),c.format==='yen'?{style:'currency',currency:'JPY'}:{maximumFractionDigits:8}).format(number(v));
             };
             try {
+                if(r.free) canvas.render(pages);
                 const docs=new Map();
-                for(const a of filtered()) {
+                for(const a of r.free?[]:filtered()) {
                     const key=r.group?value(a,r.group):0;
                     if(key==null||key==='') continue;
                     if(!docs.has(key)) docs.set(key,{first:a,items:new Map()});
@@ -239,10 +279,11 @@ window.webdbLayout = ({element:el,button,input,select,checkbox,t,byId,admin,inst
                         if(p===count-1) {band('foot');el(sheet,'p',r.notes||'');}
                     }
                 }
-                print.disabled=!docs.size;
-                style.textContent+='@media print{@page{size:A4 '+(wide?'landscape':'portrait')+';margin:12mm}body:has(.studio-sheet) *:not(:has(.studio-sheet)):not(.studio-sheet):not(.studio-sheet *){display:none!important}body:has(.studio-sheet),body *:has(.studio-sheet){margin:0!important;padding:0!important;max-width:none!important;width:100%!important;overflow:visible!important;display:block!important}.studio-sheet{margin:0;padding:0;max-width:none}.studio-sheet+.studio-sheet{break-before:page}}';
+                print.disabled=!pages.childElementCount;
+                style.textContent+='@media print{@page{size:'+canvas.paper().join('mm ')+'mm;margin:12mm}body:has(.studio-sheet) *:not(:has(.studio-sheet)):not(.studio-sheet):not(.studio-sheet *){display:none!important}html:has(#studio .studio-sheet),body:has(#studio .studio-sheet),body *:has(#studio .studio-sheet),body #studio:has(.studio-sheet),body #studio *:has(.studio-sheet){margin:0!important;padding:0!important;max-width:none!important;width:100%!important;overflow:visible!important;display:block!important}.studio-sheet{margin:0!important;padding:0;max-width:none}.studio-sheet+.studio-sheet{break-before:page}}';
             } catch(e) {pages.replaceChildren();notice.textContent=e.message;}
         };
+        box.parentElement.ontoggle=()=>{if(box.parentElement.open) preview();};
         draw();
     }
     return {

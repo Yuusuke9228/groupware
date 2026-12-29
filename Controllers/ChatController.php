@@ -20,6 +20,7 @@ class ChatController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('chat', $this->auth->user());
         $this->db = Database::getInstance();
         $this->chatModel = new Chat();
         $this->userModel = new User();
@@ -111,6 +112,7 @@ class ChatController extends Controller
 
     public function createRoom()
     {
+        (new \Core\FeatureGate())->enforceCreate('chat', $this->auth->user());
         if (!$this->chatModel->isReady()) {
             $_SESSION['flash_error'] = tr_text('チャット機能のDBが未適用です。', 'Chat database migration is missing.');
             $this->redirect(BASE_PATH . '/chat');

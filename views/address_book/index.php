@@ -151,7 +151,7 @@ $pageTitle = 'アドレス帳';
                                             </button>
                                         <?php endif; ?>
                                         <a href="<?= BASE_PATH ?>/address-book/edit/<?= $c['id'] ?>" class="btn btn-outline-primary" title="編集"><i class="fas fa-edit"></i></a>
-                                        <a href="<?= BASE_PATH ?>/address-book/delete/<?= $c['id'] ?>" class="btn btn-outline-danger" title="削除" onclick="return confirm('この連絡先を削除しますか？')"><i class="fas fa-trash"></i></a>
+                                        <form method="post" action="<?= BASE_PATH ?>/address-book/delete/<?= $c['id'] ?>" class="d-inline no-ajax"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->generateCsrfToken(),ENT_QUOTES) ?>"><button type="submit" class="btn btn-outline-danger" title="削除" onclick="return confirm('この連絡先を削除しますか？')"><i class="fas fa-trash"></i></button></form>
                                     </div>
                                 </td>
                             </tr>

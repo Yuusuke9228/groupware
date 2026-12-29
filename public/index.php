@@ -1094,6 +1094,10 @@ $router->get('/webdatabase/create', function () {
     $controller->create();
 }, true);
 
+$router->get('/webdatabase/attachment/:id/:record_id/:field/:key', function ($params) {
+    (new Controllers\WebDatabaseController())->attachment($params);
+}, true);
+
 $router->get('/webdatabase/edit/:id', function ($params) {
     $controller = new Controllers\WebDatabaseController();
     $controller->edit($params);
@@ -1792,7 +1796,7 @@ $router->post('/address-book/update/{id}', function ($params) {
     $controller->update($params);
 }, true);
 
-$router->get('/address-book/delete/{id}', function ($params) {
+$router->post('/address-book/delete/{id}', function ($params) {
     $controller = new Controllers\AddressBookController();
     $controller->delete($params);
 }, true);
@@ -1864,7 +1868,7 @@ $router->post('/facility/store', function () {
     $controller->store();
 }, true);
 
-$router->get('/facility/delete/{id}', function ($params) {
+$router->post('/facility/delete/{id}', function ($params) {
     $controller = new Controllers\FacilityController();
     $controller->delete($params);
 }, true);
@@ -1879,7 +1883,7 @@ $router->post('/facility/add-facility', function () {
     $controller->addFacility();
 }, true);
 
-$router->get('/facility/delete-facility/{id}', function ($params) {
+$router->post('/facility/delete-facility/{id}', function ($params) {
     $controller = new Controllers\FacilityController();
     $controller->deleteFacility($params);
 }, true);

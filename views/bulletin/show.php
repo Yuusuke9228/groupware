@@ -128,6 +128,7 @@ $visibilityLabels = [
                                 <li>
                                     <form method="post" action="<?php echo BASE_PATH; ?>/bulletin/<?php echo $post['id']; ?>/delete"
                                           class="no-ajax" onsubmit="return confirm('この投稿を削除しますか？');">
+                                              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
                                         <button type="submit" class="dropdown-item text-danger"><i class="fas fa-trash me-2"></i>削除</button>
                                     </form>
                                 </li>
@@ -209,6 +210,7 @@ $visibilityLabels = [
                                     <?php if ($comment['user_id'] == $this->auth->id() || $isAdmin): ?>
                                         <form method="post" action="<?php echo BASE_PATH; ?>/bulletin/comment/<?php echo $comment['id']; ?>/delete"
                                               class="no-ajax" onsubmit="return confirm('このコメントを削除しますか？');">
+                                                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
                                             <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="削除">
                                                 <i class="fas fa-times"></i>
                                             </button>
@@ -226,6 +228,7 @@ $visibilityLabels = [
 
                     <!-- コメント投稿フォーム -->
                     <form method="post" action="<?php echo BASE_PATH; ?>/bulletin/<?php echo $post['id']; ?>/comment" class="no-ajax">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
                         <div class="mb-2">
                             <textarea name="body" class="form-control form-control-sm" rows="3" placeholder="コメントを入力..." required></textarea>
                         </div>

@@ -109,6 +109,7 @@ class WorkflowController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('workflow', $this->auth->user());
         $this->db = Database::getInstance();
         $this->model = new Workflow();
         $this->userModel = new User();
@@ -1096,6 +1097,7 @@ class WorkflowController extends Controller
      */
     public function apiCreateRequest($params, $data)
     {
+        (new \Core\FeatureGate())->enforceCreate('workflow', $this->auth->user());
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];

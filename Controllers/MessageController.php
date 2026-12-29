@@ -21,6 +21,7 @@ class MessageController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('messages', $this->auth->user());
         $this->db = Database::getInstance();
         $this->model = new Message();
         $this->userModel = new User();
@@ -464,6 +465,7 @@ class MessageController extends Controller
      */
     public function apiSend($params, $data)
     {
+        (new \Core\FeatureGate())->enforceCreate('messages', $this->auth->user());
         // 認証チェック
         if (!$this->auth->check()) {
             return ['error' => 'Unauthorized', 'code' => 401];
@@ -515,8 +517,12 @@ class MessageController extends Controller
 
             foreach ($data['original_attachments'] as $attachmentId) {
                 // 元の添付ファイル情報を取得
-                $sql = "SELECT * FROM message_attachments WHERE id = ? LIMIT 1";
-                $attachment = $this->db->fetch($sql, [$attachmentId]);
+                $sql = "SELECT a.* FROM message_attachments a JOIN messages m ON m.id=a.message_id
+                        WHERE a.id=? AND (m.sender_id=? OR EXISTS (
+                            SELECT 1 FROM message_recipients r WHERE r.message_id=m.id AND r.user_id=? AND r.is_deleted=0
+                        )) LIMIT 1";
+                $attachment = $this->db->fetch($sql, [$attachmentId,$userId,$userId]);
+                if (!$attachment) return ['error'=>'Attachment not found','code'=>404];
 
                 if ($attachment) {
                     $messageData['attachments'][] = [

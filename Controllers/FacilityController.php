@@ -71,6 +71,7 @@ class FacilityController extends Controller
 
     public function store()
     {
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         $this->featureGate->enforceCreate('facility', $this->auth->user(), BASE_PATH . '/facility');
         $data = $_POST;
         try {
@@ -82,6 +83,7 @@ class FacilityController extends Controller
 
     public function delete($params)
     {
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         $id = $params['id'] ?? 0;
         try { $this->db->execute('DELETE FROM facility_reservations WHERE id = ? AND (user_id = ? OR ? = 1)', [$id, $this->auth->id(), $this->auth->isAdmin() ? 1 : 0]); $_SESSION['flash_message'] = tr_text('予約を取り消しました。', 'Reservation cancelled.'); }
         catch (\Exception $e) { $_SESSION['flash_error'] = tr_text('取り消しに失敗しました。', 'Cancellation failed.'); }
@@ -98,6 +100,7 @@ class FacilityController extends Controller
 
     public function addFacility()
     {
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         if (!$this->auth->isAdmin()) { $this->redirect(BASE_PATH . '/facility'); return; }
         $data = $_POST;
         try { $this->db->execute('INSERT INTO facilities (name, description, capacity, sort_order, created_at) VALUES (?, ?, ?, ?, NOW())', [$data['name'], $data['description'] ?? '', $data['capacity'] ?? 0, $data['sort_order'] ?? 0]); $_SESSION['flash_message'] = tr_text('施設を追加しました。', 'Facility added.'); }
@@ -107,6 +110,7 @@ class FacilityController extends Controller
 
     public function deleteFacility($params)
     {
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         if (!$this->auth->isAdmin()) { $this->redirect(BASE_PATH . '/facility'); return; }
         $id = $params['id'] ?? 0;
         try { $this->db->execute('DELETE FROM facilities WHERE id = ?', [$id]); $_SESSION['flash_message'] = tr_text('施設を削除しました。', 'Facility deleted.'); }

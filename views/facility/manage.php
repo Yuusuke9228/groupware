@@ -18,6 +18,7 @@
         <div class="card-header"><strong>施設を追加</strong></div>
         <div class="card-body">
             <form method="post" action="<?= BASE_PATH ?>/facility/add-facility" class="no-ajax">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->generateCsrfToken(),ENT_QUOTES) ?>">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label">施設名 <span class="text-danger">*</span></label>
@@ -62,9 +63,9 @@
                             <td><?= $f['capacity'] ?>名</td>
                             <td><?= $f['sort_order'] ?></td>
                             <td>
-                                <a href="<?= BASE_PATH ?>/facility/delete-facility/<?= $f['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('この施設を削除しますか？予約も全て削除されます。')">
+                                <form method="post" action="<?= BASE_PATH ?>/facility/delete-facility/<?= $f['id'] ?>" class="d-inline no-ajax"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->generateCsrfToken(),ENT_QUOTES) ?>"><button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('この施設を削除しますか？予約も全て削除されます。')">
                                     <i class="fas fa-trash"></i>
-                                </a>
+                                </button></form>
                             </td>
                         </tr>
                     <?php endforeach; ?>

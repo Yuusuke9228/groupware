@@ -12,6 +12,7 @@ class AddressBookController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('address_book', $this->auth->user());
         $this->db = Database::getInstance();
         $this->uploadDir = __DIR__ . '/../uploads/business_cards/';
 
@@ -75,6 +76,8 @@ class AddressBookController extends Controller
 
     public function store()
     {
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
+        (new \Core\FeatureGate())->enforceCreate('address_book', $this->auth->user());
         $data = $_POST;
         try {
             $this->db->execute(
@@ -151,6 +154,8 @@ class AddressBookController extends Controller
 
     public function edit($params)
     {
+        $owner=$this->db->fetch('SELECT created_by FROM address_book WHERE id=?',[$params['id']??0]);
+        if (!$owner || (!$this->auth->isAdmin() && (int)$owner['created_by']!==(int)$this->auth->id())) $this->json(['error'=>'Forbidden'],403);
         $id = $params['id'] ?? 0;
         try {
             $contact = $this->db->fetch("SELECT * FROM address_book WHERE id = ?", [$id]);
@@ -185,6 +190,9 @@ class AddressBookController extends Controller
 
     public function update($params)
     {
+        $owner=$this->db->fetch('SELECT created_by FROM address_book WHERE id=?',[$params['id']??0]);
+        if (!$owner || (!$this->auth->isAdmin() && (int)$owner['created_by']!==(int)$this->auth->id())) $this->json(['error'=>'Forbidden'],403);
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         $id = $params['id'] ?? 0;
         $data = $_POST;
         try {
@@ -223,6 +231,9 @@ class AddressBookController extends Controller
 
     public function delete($params)
     {
+        $owner=$this->db->fetch('SELECT created_by FROM address_book WHERE id=?',[$params['id']??0]);
+        if (!$owner || (!$this->auth->isAdmin() && (int)$owner['created_by']!==(int)$this->auth->id())) $this->json(['error'=>'Forbidden'],403);
+        if (!$this->validateCsrfToken($_POST['csrf_token']??null)) $this->json(['error'=>'Invalid token'],403);
         $id = $params['id'] ?? 0;
         try {
             // 名刺画像ファイルも削除
@@ -620,6 +631,7 @@ class AddressBookController extends Controller
      */
     public function storeFromCard()
     {
+        (new \Core\FeatureGate())->enforceCreate('address_book', $this->auth->user());
         $data = $_POST;
         $tempFilename = $data['temp_card_filename'] ?? '';
 

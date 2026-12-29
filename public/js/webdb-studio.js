@@ -42,7 +42,7 @@
         wrap.append(label);
         return el;
     }
-    const designer = window.webdbLayout({element,button,input,select,checkbox,t,byId,admin,installed,token,create});
+    const designer = window.webdbLayout({element,button,input,select,checkbox,t,byId,admin,installed,token,create,visible});
     if (!databases.length) {
         error.textContent = t('先にデータベースを作成してください。','Create a database first.');
         return;

@@ -19,6 +19,7 @@ class BulletinController extends Controller
     public function __construct()
     {
         parent::__construct();
+        if ($this->auth->check()) (new \Core\FeatureGate())->enforceAccess('bulletin', $this->auth->user());
         $this->db = Database::getInstance();
         $this->notification = new Notification();
         $this->userModel = new User();
@@ -26,6 +27,11 @@ class BulletinController extends Controller
 
         if (!$this->auth->check()) {
             $this->redirect(BASE_PATH . '/login');
+        }
+        if (($_SERVER['REQUEST_METHOD']??'')==='POST'
+            && (!is_string($_POST['csrf_token']??null) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'],$_POST['csrf_token']))) {
+            $this->json(['error'=>tr_text('再読み込みしてください。','Reload the page.')],403);
         }
     }
 
@@ -203,6 +209,7 @@ class BulletinController extends Controller
         $targets = $this->getPostTargets($postId);
 
         $this->view('bulletin/show', [
+            'csrfToken'=>$this->generateCsrfToken(),
             'title' => htmlspecialchars($post['title']) . ' - 掲示板',
             'post' => $post,
             'comments' => $comments,
@@ -238,6 +245,7 @@ class BulletinController extends Controller
      */
     public function store()
     {
+        (new \Core\FeatureGate())->enforceCreate('bulletin', $this->auth->user());
         if (!$this->validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $_SESSION['error'] = '不正なリクエストです。';
             $this->redirect(BASE_PATH . '/bulletin/create');

@@ -94,6 +94,7 @@ $action = $mode === 'edit'
     <?php endif; ?>
 
     <form method="post" action="<?= $action ?>" class="no-ajax" enctype="multipart/form-data" id="contactForm">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->generateCsrfToken(),ENT_QUOTES) ?>">
         <?php if ($isFromCard): ?>
             <input type="hidden" name="temp_card_filename" id="tempCardFilename" value="">
             <input type="hidden" name="ocr_raw_text" id="ocrRawTextHidden" value="">

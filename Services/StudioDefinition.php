@@ -8,7 +8,7 @@ final class StudioDefinition
         if (!$valid) throw new \InvalidArgumentException('Invalid studio layout');
     }
 
-    public static function validate(array $definition, array $catalog): void
+    public static function validate(array $definition, array $catalog, array $visible=[]): void
     {
         $layout = $definition['layout'] ?? [];
         $report = $definition['report'] ?? [];
@@ -20,6 +20,54 @@ final class StudioDefinition
         $keys = [];
         foreach ($definition['nodes'] as $i=>$node) {
             foreach (array_merge([0],$node['columns']) as $id) $keys["$i-{$node['db']}-$id"]=true;
+        }
+        $blocks=$report['blocks']??[];
+        self::check(is_array($blocks) && array_is_list($blocks) && count($blocks)<=40);
+        self::check(in_array($report['limit']??20,[10,15,20,30],true));
+        self::check(in_array($report['media']??'A4',['A3','A4','A5','B4','B5','postcard','receipt'],true));
+        self::check(in_array($report['paper']??'portrait',['portrait','landscape'],true));
+        $children=[];
+        foreach ($blocks as $b) {
+            self::check(is_array($b));
+            foreach (['ink','fill'] as $color) {
+                if (isset($b[$color])) self::check(is_string($b[$color]) && preg_match('/^#[a-f0-9]{6}$/iD',$b[$color])===1);
+            }
+            foreach (['bold','italic','underline','vertical','outline','locked','subtotal'] as $flag) {
+                self::check(is_bool($b[$flag]??false));
+            }
+            self::check(in_array($b['when']??'all',['all','first','last'],true));
+            self::check(in_array($b['sym']??'code128',['code128','code39','ean8','ean13','itf14','interleaved2of5','rationalizedCodabar','gs1-128','datamatrix','pdf417'],true));
+            $childKeys=$keys;
+            if (!empty($b['app'])) {
+                $app=$b['app'];
+                self::check(is_int($app) && isset($visible[$app]) && ($b['kind']??null)==='sub');
+                $children[$app]=true;
+                self::check(count($children)<=5);
+                $childKeys=[];
+                foreach (json_decode($visible[$app]['definition'],true)['nodes'] as $i=>$n) {
+                    foreach (array_merge([0],$n['columns']) as $id) $childKeys["$i-{$n['db']}-$id"]=true;
+                }
+            }
+            self::check(is_array($b) && in_array($b['kind']??null,['field','label','page','line','code','qr','formula','sub','table','date','oval','box','check'],true));
+            foreach (['x','y','w','h','font'] as $key) {
+                self::check(is_int($b[$key]??null) && $b[$key]>=0 && $b[$key]<=300);
+            }
+            self::check($b['w']>=6 && $b['h']>=2 && $b['font']>=6 && $b['font']<=48);
+            self::check(in_array($b['align']??null,['left','center','right'],true));
+            $cells=$b['columns']??[];
+            self::check(is_array($cells) && array_is_list($cells) && count($cells)<=12);
+            foreach (array_merge([$b],$cells) as $index=>$cell) {
+                self::check(is_array($cell) && is_string($cell['label']??'') && mb_strlen($cell['label']??'')<=150);
+                foreach (['key','group','link','detail'] as $key) {
+                    $ref=$cell[$key]??'';
+                    $valid=$index===0 && in_array($key,['group','key'],true)?$keys:$childKeys;
+                    self::check(is_string($ref) && ($ref==='' || isset($valid[$ref])));
+                }
+                $expr=$cell['expr']??'';
+                self::check(is_string($expr) && strlen($expr)<=400 && preg_match('/^[a-zA-Z0-9_.,+*%()\[\]\s^!=<>\/-]*$/D',$expr)===1);
+                preg_match_all('/\[([^\]]+)\]/',$expr,$matches);
+                foreach ($matches[1] as $ref) self::check(isset($childKeys[$ref]));
+            }
         }
         $root = $definition['nodes'][0]['db'];
         $seen = [];
