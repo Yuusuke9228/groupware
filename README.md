@@ -1,55 +1,63 @@
-<p align="center">
-  <h1 align="center">TeamSpace</h1>
-  <p align="center">
-    <strong>オープンソースのPHP製グループウェア</strong><br>
-    Open-source groupware system built with PHP
-  </p>
-</p>
+# TeamSpace
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/PHP-8.3%2B-8892BF.svg" alt="PHP 8.3+">
-  <img src="https://img.shields.io/badge/MySQL-5.7%2B-4479A1.svg" alt="MySQL 5.7+">
-  <img src="https://img.shields.io/badge/lang-日本語-red.svg" alt="Language: Japanese">
-</p>
+**日本語** · [English guide](README.en.md) · [公開デモ](https://groupware.yuus-program.com/login) · [v1.6.0](https://github.com/Yuusuke9228/groupware/releases/tag/v1.6.0) · [導入手順](#setup)
 
----
+TeamSpace は、予定表や稟議と一緒に、**自社の業務台帳、入力フォーム、印刷用の帳票**を作れる PHP 製のグループウェアです。自社サーバーや VPS に設置して使えます。
 
-## Overview / 概要
+たとえば、納品先と売上明細を別々に管理していても、出荷担当者には一枚の紙で渡したい。アプリスタジオで台帳の列を選び、用紙の上に宛名、明細表、読み取り用のコードを置くと、右のような PDF を出力できます。
 
-**TeamSpace** は、組織内の業務効率化を目的としたオールインワンのグループウェアシステムです。スケジュール管理、メッセージ、チャット、ワークフロー（稟議・申請）、タスク管理、掲示板、日報、ファイル管理、WEBデータベースなど、日常業務に必要な機能を網羅しています。
+| 自由配置エディター | 出力した PDF（上部抜粋） |
+|---|---|
+| ![日本語の列名を使って売上明細書を配置](docs/tour/canvas-ja.png) | ![青空商事向けの明細2行、合計3,000円、QRとバーコード](docs/tour/canvas-pdf.png) |
 
-外部サービスへの依存がなく、自社サーバーやVPS上にセルフホストできるため、データの完全な管理が可能です。
+## 最初の一枚を出してみる
 
-### 主要ドキュメント
-- 利用者向けヘルプ: `/help`
-- 管理者マニュアル: `/help/admin-manual`
-- インストールマニュアル: `/help/install-manual`
+1. [公開デモ](https://groupware.yuus-program.com/login)にログイン。管理者は `admin`、一般ユーザーは `yamada` / `tanaka` / `suzuki`、デモ専用パスワードは `demo1234` です。
+2. [WEBデータベース → アプリスタジオ](https://groupware.yuus-program.com/webdatabase/studio?lang=ja)で、上の自由配置例とは別の表形式の見本 **DEMO-06 売上明細書** を選びます。
+3. **保存版・全件 PDF** を押し、S-101 の 20,000 円と S-102 の 40,300 円が **60,300 円** になることを確認します。保存版は画面の一時検索ではなく、保存した条件で再取得します。
 
-### Release Channel / リリースチャネル
-- Current release: `v1.6.0`
+> 共有デモは定期的に初期化されます。実データ、機密資料、外部カレンダーの秘密 URL は登録せず、外部への送信もお控えください。
 
-### Links
-- Live Demo: https://groupware.yuus-program.com/
-- GitHub Repository: https://github.com/Yuusuke9228/groupware
-- Blog: https://www.yuus-program.com/
+| DEMO-06 売上明細書 | DEMO-10 棚卸表 |
+|---|---|
+| ![伝票別の数量、単価、売上額と合計](docs/tour/report-06.png) | ![帳簿数と実棚数の差異と実査者欄](docs/tour/report-10.png) |
+| **DEMO-12 製造指示書** | **DEMO-20 総合業務帳票** |
+| ![必要数量と現在庫から部材の不足を確認](docs/tour/report-12.png) | ![受注、部材、請求を並べた帳票](docs/tour/report-20.png) |
 
-### Demo Accounts
-- Admin: `admin` / `demo1234`
-- User 1: `yamada` / `demo1234`
-- User 2: `tanaka` / `demo1234`
-- User 3: `suzuki` / `demo1234`
-- Demo data is reset periodically. Do not enter production data.
+[見本20種類の定義](scripts/seed_report_library.php)には見積書、請求書、ラベルや日報もあります。一部は集計済みの架空データを使用しています。
 
-### エンタープライズ認証（新規）
-- OIDC / SAML 2.0 ログイン: `設定 > 認証・PWA・SCIM`
-- SCIM 2.0 ベースURL: `https://<host>/api/scim/v2`
-- SAML SP Metadata: `https://<host>/auth/saml/metadata`
-- SSO誤設定時の非常口ログイン: `https://<host>/login/local-admin`
+## 業務台帳から帳票まで
 
----
+| 1. 台帳を選ぶ | 2. ヘッダーと明細を指定する |
+|---|---|
+| ![WEBデータベースの台帳一覧](docs/tour/db.png) | ![売上明細書の印字名と計算列を設定](docs/tour/designer-ja.png) |
 
-## Screenshots / スクリーンショット
+- **入力**：20種類の項目、セクション、必須指定、計算欄。例えば `{数量} * {単価}` をサーバーで再計算します。
+- **検索**：明細 → 売上 → 得意先とたどり、途中の台帳から別の枝も追加。参照の順引き・逆引き、共通キー、必須・任意結合を選べます。実行者には参照先すべての閲覧権限が必要です。
+- **出力**：台帳の名前を変えずに印字名を指定。自由配置、サブレポート、条件集計、棒グラフ、クロス集計、QR、Code 128、伝票別 ZIP に対応します。
+- **運用**：版の復元、背景 PDF への差し込み、予約出力、管理者本人への添付配送、任意の電子署名。デモの自己署名は発行者の身元を保証しません。
+- **拡張**：[表示プラグイン](public/js/webdb-plugins/summary.js)は管理者の承認制です。ページと同じ権限で動くため、信頼できるコードだけを配置してください。
+
+結合結果は最大12ノード、48列、2,000行。超過時は途中までの合計を出さずに停止します。明細と入金のような複数の枝をつなぐと行が増えるので、伝票キーと明細キーを別にして検算してください。[操作・制約](docs/webdb-studio.md) · [署名と予約出力の設定](docs/releases/v1.6.0.md)
+
+## 使い方と設計を読む
+
+- **どの仕事から試すか迷ったら**：[Yuu’s Memo の全機能ガイド](https://www.yuus-program.com/2026/12/29/teamspace-php-groupware-webdb-pdf/)。受注から出荷までを実画面とサンプル SQL でたどります。
+- **入金日を足すとなぜ売上が増える？** [note の開発記録](https://note.com/abcdefgh92834/n/n48b6d22d3550)では、60,300 円が 80,300 円に見える例から帳票の設計を説明します。
+- **100万件の明細から1,000件を抽出する**：[Zenn の負荷試験](https://zenn.dev/yuusuke9228/articles/4419ffe4e771be)で、並べ替えを後に回せた理由と、まだ時間のかかる条件を比較します。
+- **再予約したのに古い PDF が届くのを防ぐ**：[Qiita の実装解説](https://qiita.com/yu9228/items/387a14af5a7b35dc6c6e)で、世代番号と条件付き UPDATE を追います。
+
+## チームの日常業務
+
+| 施設と備品の空き時間 | 申請テンプレート |
+|---|---|
+| ![施設予約の日表示](docs/tour/room.png) | ![ワークフローのひな形一覧](docs/tour/flow.png) |
+| **ファイルの原本と履歴** | **利用者・管理者ガイド** |
+| ![ファイル管理のフォルダと履歴](docs/tour/files.png) | ![利用ガイドの目次](docs/tour/help.png) |
+
+ホームのポータルリンクには既存の社内システムを登録できます。既存のファイル共有を使い続けたい場合は、TeamSpace 側のモジュールやユーザー別の操作権限を見直してください。
+
+[利用者ヘルプ](https://groupware.yuus-program.com/help) · [管理者マニュアル](https://groupware.yuus-program.com/help/admin-manual) · [インストールマニュアル](https://groupware.yuus-program.com/help/install-manual)
 
 | ダッシュボード | スケジュール（月表示） | タスクボード |
 |---|---|---|
@@ -86,13 +94,13 @@
 ### 📋 掲示板
 - カテゴリ別の投稿管理
 - コメント機能
-- 組織内の情報共有に最適
+- 全社・組織・指定ユーザーへの公開
 
 ### 📝 ワークフロー（稟議・申請）
 - カスタマイズ可能な申請テンプレート
 - ドラッグ&ドロップのフォームデザイナー
 - 多段階承認経路の設定
-- 代理承認機能
+- 代理承認、未承認の催促通知
 - 申請の統計情報ダッシュボード
 - PDF / CSVエクスポート
 
@@ -157,7 +165,7 @@
 
 ### 🏢 施設予約
 - 会議室・備品などの施設管理
-- 予約の作成・管理
+- 日・週・月表示で予約の作成・管理
 
 ### 🔔 通知システム
 - リアルタイム通知
@@ -197,6 +205,8 @@
 
 ---
 
+<a id="setup"></a>
+
 ## Requirements / 動作環境
 
 | 項目 | 要件 |
@@ -208,36 +218,9 @@
 
 ---
 
-## Quick Start / クイックスタート
-
-```bash
-# リポジトリをクローン
-git clone https://github.com/Yuusuke9228/groupware.git
-cd groupware
-
-# 依存パッケージをインストール
-composer install
-
-# 設定ファイルをコピー
-cp config/database_sample.php config/database.php
-cp config/config_sample.php config/config.php
-
-# データベース設定を編集
-vi config/database.php
-
-# データベースを作成・セットアップ
-mysql -u root -p -e "CREATE DATABASE groupware CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-mysql -u root -p groupware < db/schema.sql
-
-# Webサーバーの DocumentRoot を public/ に設定
-# ブラウザでアクセス → admin / admin123 でログイン
-```
-
----
-
 ## Installation / インストール手順
 
-### 方法1: 手動インストール
+### 手動インストール
 
 #### 1. リポジトリのクローン
 
@@ -269,7 +252,7 @@ return [
     'dbname'   => 'groupware',
     'username' => 'your_db_user',
     'password' => 'your_db_password',
-    'charset'  => 'utf8mb4_general_ci',
+    'charset'  => 'utf8mb4',
     'port'     => 3306
 ];
 ```
@@ -300,6 +283,8 @@ return [
 ```
 
 #### 6. データベースのセットアップ
+
+以下は空の検証用DB専用です。初期スキーマだけでは帳票機能は揃いません。初期化後にインストールマニュアルと各リリースの手順に従い、不足する更新を古い順に適用してください。HTTPS と管理者パスワード変更が済むまで外部には公開しないでください。
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE groupware CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
@@ -366,11 +351,13 @@ chmod 775 uploads exports public/uploads
 ```bash
 # crontab -e
 * * * * * php /path/to/groupware/scripts/process_email_queue.php
-# デモサイト自動復旧（毎月1日 03:30）
-30 3 1 * * php /path/to/groupware/scripts/rebuild_demo_data.php --mode=rebuild --years=3
 ```
 
+予約帳票は scripts/process_studio_reports.php、外部予定の取得は scripts/process_calendar_imports.php、CSVなどの自動化は scripts/process_automation_jobs.php を必要に応じて別途定期実行します。
+
 ### デモデータの手動実行
+
+> 隔離した使い捨て環境専用です。実運用のDBには実行しないでください。
 
 ```bash
 # 本日から3年分のデモデータを補充
@@ -380,27 +367,9 @@ php scripts/rebuild_demo_data.php --mode=refresh --years=3
 php scripts/rebuild_demo_data.php --mode=rebuild --years=3
 ```
 
-### 方法2: Webインストーラー
-
-> Webインストーラーが利用可能な場合、ブラウザから `/install` にアクセスして画面の指示に従ってください。
-
 ### 既存環境のアップグレード
 
-既存環境を更新する場合は、`db/schema.sql` を丸ごと再適用せず、`db/upgrade_*.sql` を新しい日付順に適用してください。
-
-```bash
-# 例: 直近の追加アップグレードを適用
-mysql -u <user> -p <database> < db/upgrade_20260327_daily_report_structured.sql
-mysql -u <user> -p <database> < db/upgrade_20260328_daily_report_advanced.sql
-mysql -u <user> -p <database> < db/upgrade_20260328_fk_stability.sql
-mysql -u <user> -p <database> < db/upgrade_20260328_webdatabase_nocode.sql
-mysql -u <user> -p <database> < db/upgrade_20260401_file_checkout_repair.sql
-mysql -u <user> -p <database> < db/upgrade_20260401_drive_module.sql
-```
-
-適用前には必ず DB バックアップを取得してください。
-
----
+DB・添付・設定を退避し、復元を確認します。初期スキーマを再投入せず、対象版の未適用分だけを順に確認してください。[v1.5.0 から v1.6.0 への更新・切り戻し](docs/releases/v1.6.0.md)
 
 ## Default Login / 初期ログイン情報
 
