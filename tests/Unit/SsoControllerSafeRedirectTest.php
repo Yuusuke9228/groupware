@@ -10,7 +10,6 @@ final class SsoControllerSafeRedirectTest extends TestCase
         $ref = new ReflectionClass(SsoController::class);
         $instance = $ref->newInstanceWithoutConstructor();
         $method = $ref->getMethod('safeRedirect');
-        $method->setAccessible(true);
         return (string)$method->invoke($instance, $input);
     }
 

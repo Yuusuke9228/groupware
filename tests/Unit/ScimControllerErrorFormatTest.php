@@ -10,7 +10,6 @@ final class ScimControllerErrorFormatTest extends TestCase
         $ref = new ReflectionClass(ScimController::class);
         $instance = $ref->newInstanceWithoutConstructor();
         $method = $ref->getMethod('scimError');
-        $method->setAccessible(true);
         /** @var array $result */
         $result = $method->invoke($instance, $detail, $statusCode, $scimType);
         return $result;

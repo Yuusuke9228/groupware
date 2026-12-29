@@ -10,7 +10,6 @@ final class SettingControllerValidationTest extends TestCase
         $ref = new ReflectionClass(SettingController::class);
         $instance = $ref->newInstanceWithoutConstructor();
         $method = $ref->getMethod('normalizeSettingValue');
-        $method->setAccessible(true);
         return (string)$method->invoke($instance, $key, $value);
     }
 

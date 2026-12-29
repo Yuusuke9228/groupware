@@ -27,3 +27,4 @@ spl_autoload_register(function ($class) {
 
     return false;
 });
+require_once __DIR__ . "/../Core/i18n_functions.php";
